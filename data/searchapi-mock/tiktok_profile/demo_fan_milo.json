@@ -1,0 +1,25 @@
+{
+  "search_metadata": {
+    "id": "search_mock",
+    "status": "Success",
+    "created_at": "2026-12-09T12:00:00Z"
+  },
+  "search_parameters": {
+    "engine": "tiktok_profile",
+    "username": "demo_fan_milo"
+  },
+  "profile": {
+    "username": "demo_fan_milo",
+    "link": "https://www.tiktok.com/@demo_fan_milo",
+    "name": "demo fan milo",
+    "bio": "",
+    "is_verified": false,
+    "is_private": false,
+    "is_business": false,
+    "posts": 143,
+    "followers": 1053,
+    "following": 397,
+    "hearts": 7371,
+    "created_at": "2024-07-11T09:00:00Z"
+  }
+}

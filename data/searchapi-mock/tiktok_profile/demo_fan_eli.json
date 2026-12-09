@@ -1,0 +1,25 @@
+{
+  "search_metadata": {
+    "id": "search_mock",
+    "status": "Success",
+    "created_at": "2026-12-09T12:00:00Z"
+  },
+  "search_parameters": {
+    "engine": "tiktok_profile",
+    "username": "demo_fan_eli"
+  },
+  "profile": {
+    "username": "demo_fan_eli",
+    "link": "https://www.tiktok.com/@demo_fan_eli",
+    "name": "demo fan eli",
+    "bio": "",
+    "is_verified": false,
+    "is_private": false,
+    "is_business": false,
+    "posts": 162,
+    "followers": 228,
+    "following": 233,
+    "hearts": 6384,
+    "created_at": "2022-07-04T22:00:00Z"
+  }
+}

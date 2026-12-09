@@ -1,0 +1,25 @@
+{
+  "search_metadata": {
+    "id": "search_mock",
+    "status": "Success",
+    "created_at": "2026-12-09T12:00:00Z"
+  },
+  "search_parameters": {
+    "engine": "tiktok_profile",
+    "username": "demo_fan_noor"
+  },
+  "profile": {
+    "username": "demo_fan_noor",
+    "link": "https://www.tiktok.com/@demo_fan_noor",
+    "name": "demo fan noor",
+    "bio": "",
+    "is_verified": false,
+    "is_private": false,
+    "is_business": false,
+    "posts": 18,
+    "followers": 1146,
+    "following": 163,
+    "hearts": 4584,
+    "created_at": "2024-01-22T20:00:00Z"
+  }
+}

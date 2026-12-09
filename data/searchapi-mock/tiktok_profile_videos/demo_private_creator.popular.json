@@ -1,0 +1,29 @@
+{
+  "search_metadata": {
+    "id": "search_mock",
+    "status": "Success",
+    "created_at": "2026-12-09T12:00:00Z"
+  },
+  "search_parameters": {
+    "engine": "tiktok_profile_videos",
+    "username": "demo_private_creator",
+    "sort_by": "popular"
+  },
+  "profile": {
+    "username": "demo_private_creator",
+    "link": "https://www.tiktok.com/@demo_private_creator",
+    "name": "demo private creator",
+    "bio": "",
+    "is_verified": false,
+    "is_private": true,
+    "is_business": false,
+    "posts": 40,
+    "followers": 1200,
+    "following": 300,
+    "hearts": 10800
+  },
+  "videos": [],
+  "pagination": {
+    "has_more": false
+  }
+}

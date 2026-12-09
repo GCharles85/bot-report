@@ -1,0 +1,30 @@
+{
+  "search_metadata": {
+    "id": "search_mock",
+    "status": "Success",
+    "created_at": "2026-12-09T12:00:00Z"
+  },
+  "search_parameters": {
+    "engine": "tiktok_video",
+    "url": "https://vm.tiktok.com/zmdemored1/"
+  },
+  "video": {
+    "position": 1,
+    "id": "7993000000001000003",
+    "link": "https://www.tiktok.com/@demo_red_creator/video/7993000000001000003",
+    "type": "video",
+    "caption": "demo video #1",
+    "iso_date": "2026-12-04T17:00:00Z",
+    "duration": 11,
+    "views": 6125514,
+    "likes": 680612,
+    "comments": 39107,
+    "shares": 30627,
+    "saves": 40836,
+    "thumbnail": "https://example.invalid/thumbnails/7993000000001000003.jpg"
+  },
+  "author": {
+    "username": "demo_red_creator",
+    "link": "https://www.tiktok.com/@demo_red_creator"
+  }
+}

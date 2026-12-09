@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="BotReport.Api/BotReport.Api.csproj" />
+  <Project Path="BotReport.MockData/BotReport.MockData.csproj" />
+  <Project Path="BotReport.Tests/BotReport.Tests.csproj" />
+</Solution>

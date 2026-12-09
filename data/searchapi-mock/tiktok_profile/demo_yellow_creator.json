@@ -1,0 +1,25 @@
+{
+  "search_metadata": {
+    "id": "search_mock",
+    "status": "Success",
+    "created_at": "2026-12-09T12:00:00Z"
+  },
+  "search_parameters": {
+    "engine": "tiktok_profile",
+    "username": "demo_yellow_creator"
+  },
+  "profile": {
+    "username": "demo_yellow_creator",
+    "link": "https://www.tiktok.com/@demo_yellow_creator",
+    "name": "demo yellow creator",
+    "bio": "",
+    "is_verified": false,
+    "is_private": false,
+    "is_business": false,
+    "posts": 420,
+    "followers": 1100000,
+    "following": 48,
+    "hearts": 34100000,
+    "created_at": "2022-07-22T22:00:00Z"
+  }
+}

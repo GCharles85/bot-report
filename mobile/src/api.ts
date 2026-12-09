@@ -1,0 +1,135 @@
+import { fetch } from 'expo/fetch';
+import { File } from 'expo-file-system';
+import type { ExportPayload } from './exportExtract';
+
+/** Set in .env (EXPO_PUBLIC_API_URL=http://<your PC's LAN IP>:5080) — see README. */
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+
+export type Rating = 'green' | 'yellow' | 'red' | 'unknown';
+
+export interface AccountScore {
+  rating: Rating;
+  score: number | null;
+  confidence: 'high' | 'low';
+  factors: Record<string, number | null>;
+  reasons: string[];
+}
+
+export interface AudienceScore {
+  rating: Rating;
+  botShare: number | null;
+  videosScored: number;
+}
+
+export interface ReportVideoRow {
+  videoId: string;
+  link: string;
+  uploadedAt: string | null;
+  scoredAt: string;
+  rating: Rating;
+  botShare: number | null;
+  commentCount: number;
+  commentersScored: number;
+}
+
+export interface Report {
+  id: string;
+  url: string;
+  csvUrl: string;
+  createdAt: string;
+  username: string;
+  account: AccountScore | null;
+  audience: AudienceScore | null;
+  videos: ReportVideoRow[];
+  canRequestAudienceReport: boolean;
+}
+
+export interface AudienceReportStatus {
+  status: 'complete' | 'updating';
+  videosTotal: number;
+  videosComplete: number;
+  pendingCommenters: number;
+  report: Report | null;
+}
+
+export interface VideoResult {
+  videoId: string;
+  owner: string;
+  link: string;
+  status: 'complete' | 'updating';
+  pendingCommenters: number;
+  rating: Rating;
+  botShare: number | null;
+  commentersScored: number;
+  matchedBy: string | null;
+}
+
+export interface ExportResult {
+  username: string;
+  commentsReceived: number;
+  commentsStored: number;
+  account: AccountScore | null;
+}
+
+/** Error from the API: a message for the user, a machine-readable reason, and backup options. */
+export class ApiError extends Error {
+  constructor(message: string, public reason: string, public options: string[] = [], public status = 0) {
+    super(message);
+  }
+}
+
+async function call<T>(path: string, init?: Parameters<typeof fetch>[1]): Promise<{ status: number; body: T }> {
+  if (!API_URL) throw new ApiError('EXPO_PUBLIC_API_URL is not set. See the README.', 'noApiUrl');
+  let response: Awaited<ReturnType<typeof fetch>>;
+  try {
+    response = await fetch(`${API_URL}${path}`, init);
+  } catch {
+    throw new ApiError(`Can't reach the API at ${API_URL}. Is it running, and is the phone on the same Wi-Fi?`, 'network');
+  }
+  const text = await response.text();
+  const body = text ? JSON.parse(text) : null;
+  if (!response.ok && response.status !== 202) {
+    throw new ApiError(body?.error ?? `Request failed (${response.status}).`, body?.reason ?? 'error', body?.options ?? [], response.status);
+  }
+  return { status: response.status, body: body as T };
+}
+
+const json = (body: unknown) => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+export const lookupAccount = async (username: string) =>
+  (await call<Report>('/api/accounts/lookup', json({ username }))).body;
+
+export const startAudienceReport = async (username: string) =>
+  (await call<AudienceReportStatus>(`/api/accounts/${encodeURIComponent(username)}/audience-report`, { method: 'POST' })).body;
+
+export const audienceReportStatus = async (username: string) =>
+  (await call<AudienceReportStatus>(`/api/accounts/${encodeURIComponent(username)}/audience-report`)).body;
+
+export async function lookupVideoByLink(link: string): Promise<VideoResult> {
+  const form = new FormData();
+  form.append('link', link);
+  return (await call<VideoResult>('/api/videos/lookup', { method: 'POST', body: form })).body;
+}
+
+export async function lookupVideoByFile(
+  file: { uri: string; name: string },
+  username: string,
+  comments: string[],
+): Promise<VideoResult> {
+  const form = new FormData();
+  form.append('file', new File(file.uri));
+  form.append('fileName', file.name); // the uploaded copy may be renamed; the original name can contain the id
+  form.append('username', username);
+  for (const c of comments) if (c.trim()) form.append('comments', c.trim());
+  return (await call<VideoResult>('/api/videos/lookup', { method: 'POST', body: form })).body;
+}
+
+export const videoStatus = async (videoId: string) =>
+  (await call<VideoResult>(`/api/videos/${videoId}`)).body;
+
+export const uploadExport = async (payload: ExportPayload) =>
+  (await call<ExportResult>('/api/exports/tiktok', json(payload))).body;

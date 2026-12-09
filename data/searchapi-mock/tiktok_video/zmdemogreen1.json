@@ -1,0 +1,30 @@
+{
+  "search_metadata": {
+    "id": "search_mock",
+    "status": "Success",
+    "created_at": "2026-12-09T12:00:00Z"
+  },
+  "search_parameters": {
+    "engine": "tiktok_video",
+    "url": "https://vm.tiktok.com/zmdemogreen1/"
+  },
+  "video": {
+    "position": 1,
+    "id": "7991000000004000012",
+    "link": "https://www.tiktok.com/@demo_green_creator/video/7991000000004000012",
+    "type": "video",
+    "caption": "demo video #1",
+    "iso_date": "2026-11-08T06:00:00Z",
+    "duration": 20,
+    "views": 7326329,
+    "likes": 814036,
+    "comments": 21295,
+    "shares": 36631,
+    "saves": 48842,
+    "thumbnail": "https://example.invalid/thumbnails/7991000000004000012.jpg"
+  },
+  "author": {
+    "username": "demo_green_creator",
+    "link": "https://www.tiktok.com/@demo_green_creator"
+  }
+}

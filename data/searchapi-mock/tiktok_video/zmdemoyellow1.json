@@ -1,0 +1,30 @@
+{
+  "search_metadata": {
+    "id": "search_mock",
+    "status": "Success",
+    "created_at": "2026-12-09T12:00:00Z"
+  },
+  "search_parameters": {
+    "engine": "tiktok_video",
+    "url": "https://vm.tiktok.com/zmdemoyellow1/"
+  },
+  "video": {
+    "position": 1,
+    "id": "7992000000003000009",
+    "link": "https://www.tiktok.com/@demo_yellow_creator/video/7992000000003000009",
+    "type": "video",
+    "caption": "demo video #1",
+    "iso_date": "2026-11-17T01:00:00Z",
+    "duration": 17,
+    "views": 7236507,
+    "likes": 804056,
+    "comments": 30718,
+    "shares": 36182,
+    "saves": 48243,
+    "thumbnail": "https://example.invalid/thumbnails/7992000000003000009.jpg"
+  },
+  "author": {
+    "username": "demo_yellow_creator",
+    "link": "https://www.tiktok.com/@demo_yellow_creator"
+  }
+}

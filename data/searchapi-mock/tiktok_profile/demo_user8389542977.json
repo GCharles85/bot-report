@@ -1,0 +1,25 @@
+{
+  "search_metadata": {
+    "id": "search_mock",
+    "status": "Success",
+    "created_at": "2026-12-09T12:00:00Z"
+  },
+  "search_parameters": {
+    "engine": "tiktok_profile",
+    "username": "demo_user8389542977"
+  },
+  "profile": {
+    "username": "demo_user8389542977",
+    "link": "https://www.tiktok.com/@demo_user8389542977",
+    "name": "demo user8389542977",
+    "bio": "",
+    "is_verified": false,
+    "is_private": false,
+    "is_business": false,
+    "posts": 0,
+    "followers": 1,
+    "following": 1840,
+    "hearts": 9,
+    "created_at": "2026-11-21T21:00:00Z"
+  }
+}

@@ -1,0 +1,85 @@
+import { useEffect, useRef } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import type { Rating } from './api';
+
+const COLORS: Record<Rating, string> = { green: '#1a7f37', yellow: '#9a6700', red: '#cf222e', unknown: '#6e7781' };
+
+export function RatingBadge({ rating, label }: { rating: Rating; label?: string }) {
+  return (
+    <Text style={[styles.badge, { color: COLORS[rating] }]}>
+      ● {label ? `${label}: ` : ''}{rating.toUpperCase()}
+    </Text>
+  );
+}
+
+export function Button({ title, onPress, disabled, busy }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      disabled={disabled || busy}
+      style={({ pressed }) => [styles.button, (disabled || busy) && styles.buttonDisabled, pressed && styles.buttonPressed]}>
+      {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{title}</Text>}
+    </Pressable>
+  );
+}
+
+export function Input(props: TextInputProps) {
+  return <TextInput autoCapitalize="none" autoCorrect={false} placeholderTextColor="#8c959f" {...props} style={[styles.input, props.style]} />;
+}
+
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+export const ErrorText = ({ message }: { message: string | null }) =>
+  message ? <Text style={styles.error}>{message}</Text> : null;
+
+export const Hint = ({ children }: { children: React.ReactNode }) => <Text style={styles.hint}>{children}</Text>;
+
+export const percent = (share: number | null | undefined) => (share == null ? '–' : `${Math.round(share * 100)}%`);
+
+/** Calls `tick` every `ms` while `active`; stops when it returns true or the component unmounts. */
+export function usePolling(active: boolean, ms: number, tick: () => Promise<boolean>) {
+  const tickRef = useRef(tick);
+  tickRef.current = tick;
+  useEffect(() => {
+    if (!active) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const run = async () => {
+      let done = false;
+      try {
+        done = await tickRef.current();
+      } catch {
+        done = true;
+      }
+      if (!stopped && !done) timer = setTimeout(run, ms);
+    };
+    timer = setTimeout(run, ms);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [active, ms]);
+}
+
+export const styles = StyleSheet.create({
+  section: { backgroundColor: '#fff', borderRadius: 10, padding: 14, marginBottom: 16, gap: 8 },
+  sectionTitle: { fontSize: 18, fontWeight: '600' },
+  input: { borderWidth: 1, borderColor: '#d0d7de', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 16, backgroundColor: '#fff' },
+  button: { backgroundColor: '#0969da', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center' },
+  buttonDisabled: { backgroundColor: '#8c959f' },
+  buttonPressed: { opacity: 0.8 },
+  buttonText: { color: '#fff', fontWeight: '600', fontSize: 15 },
+  badge: { fontSize: 16, fontWeight: '700' },
+  error: { color: '#cf222e' },
+  hint: { color: '#57606a', fontSize: 13 },
+  row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  grow: { flex: 1 },
+});

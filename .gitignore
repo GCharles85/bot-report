@@ -1,0 +1,12 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+
+# Runtime data (scores, reports, uploads) — mock SearchApi data IS committed
+data/docstore/
+
+# Secrets
+.env
+appsettings.*.local.json

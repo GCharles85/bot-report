@@ -1,0 +1,86 @@
+# Bot Report
+
+Bot Report rates how much suspected bot activity surrounds TikTok accounts and videos.
+
+- **Account lookup.** Enter a username to get a red/yellow/green rating for the account itself, and a report of its already-scored videos (shareable link + CSV). **"Get audience report"** scores 10 of its videos (7 most popular + 3 most recent) on demand.
+- **Video lookup.** Paste a share link (or upload the downloaded file + username) to get a single red/yellow/green rating for how bot-heavy its comments are.
+- **Rate my account.** Pick your TikTok data export. The app extracts only your profile numbers and comments **on your phone**, and rates your account from your full comment history.
+- **Disputes** (iteration 2). Owners prove ownership with a code in their TikTok bio, and an admin reviews the dispute.
+
+> **Status:** design phase. Nothing is implemented yet. Iteration 1 (the POC) runs entirely on dummy data, but computes real scores and produces real reports and links.
+
+## How it works, in short
+
+- **Account scores are cheap:** one `tiktok_profile` call. A background service keeps pulling accounts at a paced ~250 a day, and discovers new ones from the comments under popular accounts' most popular videos.
+- **Video and audience scores happen on demand,** when users ask. Each video costs one `tiktok_comments` call (50 comments). Its commenters' stored account scores are aggregated, and unknown commenters are pulled straight away ("updating…").
+- **Users' lookups feed account scores.** Every comment we see is stored under its author, which drives the inflammatory and spam factors. Every scored video or audience updates its commenters' association factors.
+- **Scores are always recomputed from stored evidence, never incremented.** Repeat lookups can't double-count anything.
+
+## Stack
+
+| Part | Tech |
+|---|---|
+| App | Expo (React Native), a mobile app for iOS and Android, tested on real phones via Expo Go |
+| API | ASP.NET Core minimal APIs, .NET 10, a single monolith with a background service |
+| Data source | [SearchApi.io](https://www.searchapi.io) TikTok engines (iteration 2+): `tiktok_profile`, `tiktok_comments`, `tiktok_profile_videos`, `tiktok_video` |
+| Storage | JSON files in `data/docstore/` via `System.Text.Json`, with no database server ([why](docs/01-architecture.md#storage-json-files)) |
+| Hosting | AWS: EC2, with the doc store on a separate EBS volume |
+
+## Docs
+
+1. [Architecture](docs/01-architecture.md): components, repo layout, storage, HTTP API, report format, links, app screen
+2. [Data sources, budget, background service & disputes](docs/02-data-sources-and-rate-limits.md): SearchApi engines, budget lanes and pacing, crawl loop, lookup costs, export structure, dispute flow
+3. [Scoring](docs/03-scoring.md): account factors, combining rules, sanity checks, video/audience botShare, associations, recalculation
+4. [Video lookup & iteration plan](docs/04-video-lookup-and-iterations.md): finding a video's id; POC scope and done criteria; iterations 2–3
+
+## Running it (iteration 1 POC, mock data)
+
+```bash
+# API
+cd backend
+dotnet run --project BotReport.MockData     # (re)generates data/searchapi-mock — already committed
+dotnet run --project BotReport.Api          # http://0.0.0.0:5080, reads the mock files, no SearchApi calls
+dotnet test                                 # unit + end-to-end tests over freshly generated mock data
+
+# App
+cd mobile
+npm install
+cp .env.example .env     # then set EXPO_PUBLIC_API_URL=http://<your-LAN-IP>:5080 (ipconfig → IPv4)
+npx expo start           # scan the QR code with Expo Go (same Wi-Fi)
+```
+Set `Reports:PublicBaseUrl` in `backend/BotReport.Api/appsettings.Development.json` to `http://<your-LAN-IP>:5080` so report links open from a phone. Allow port 5080 through the Windows firewall.
+
+**Things to try (all fictional mock accounts):**
+- Account: `demo_green_creator`, `demo_yellow_creator`, `demo_red_creator`, `demo_private_creator` (no audience report), `demo_nobody` (404). Then tap **Get audience report** and watch it fill in.
+- Video links: `https://vm.tiktok.com/ZMdemoRed1/`, `https://vm.tiktok.com/ZMdemoGreen1/`, `https://vm.tiktok.com/ZMdemoYellow1/`.
+- Video files: copy `data/sample-uploads/*.mp4` to the phone. `demo_red_creator_7993….mp4` is matched by its file name; `my_saved_tiktok.mp4` isn't, so the app asks for comments (paste the ones from `data/sample-uploads/README.md`, username `demo_green_creator`).
+- Your own export: pick `user_data_tiktok.json`. Only the extracted fields are uploaded.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Score architecture (2026-12-09) | Profile-only account scores in the background (1 call each). Video and audience scores only on demand. Account lookups never compute an audience score |
+| Weights (reviewed 2026-12-09) | age 0.15, posts 0.10, follow ratio 0.10, inflammatory 0.30, spam 0.25, video assoc. 0.08, audience assoc. 0.07 |
+| Account factors | Profile: age, post count (stand-in for repost ratio), follow ratio. Behaviour: inflammatory, spam/low variation. Association: bad videos/audiences commented on (capped, leave-one-out, own audience excluded). Profile alone can't produce red ([03](docs/03-scoring.md)) |
+| Recalculation | Daily from stored data (free). Re-pull a profile only when stale (> 30 days) *and* needed. Old scores kept in `history` |
+| Audience report | 7 most popular + 3 most recent videos, 20 sampled commenters each |
+| Video lookup input | Share link first: full URL parsed for free, short links resolved via `tiktok_video` (1 call). File + username as fallback, with backup options offered when the file can't be identified |
+| Unknown commenters | Fetched immediately (charged to the background lane); the result shows "updating…" until done |
+| SearchApi plan & budget | Developer ($40, 10k/month): background 8,000 (guard at 7,600), user lookups 2,000, hard stop at 9,800. Background paced by what's left (~1 call / 5.7 min) |
+| Discovery | Rank = 3·log10(followers+1) + 2·log10(hearts+1); mine the top unmined account's most popular video |
+| Seeds | Wikipedia top 50, brand accounts dropped |
+| Export upload | Extracted on the device (profile numbers + comments only); returns the uploader's own rating |
+| Disputes (iteration 2) | Bio-code ownership check (now + once after 24 h), "in dispute" shown only on the disputer's device, admin review via `/admin` + SES email; affects the account score only; rate-limited per device and IP |
+| Toxicity classifier (iteration 2) | Local open-source model via ONNX Runtime |
+| Storage | JSON files through `IDocumentStore`; move to LiteDB/SQLite (not MongoDB) only if outgrown |
+| App testing | Real iPhone + Android via Expo Go, not web |
+| Deferred to iteration 3 | Calibration and labelling; filename and file-metadata tests |
+| `tiktok_transcripts` | Kept in reserve (possible "comment relevance" signal) |
+
+## Known limitations
+
+- **Ratings are uncalibrated** until iteration 3. The app should say so.
+- **Video scores reflect the first 50 comments** (TikTok's ranked order). Bots may be over- or under-represented there.
+- **A bio code proves control of an account, not innocence.** Bot operators control their bots' bios, so the human review step matters.
+- **Coverage depends on usage.** Video and audience scores exist only where users (or discovery) have looked.
