@@ -1,7 +1,7 @@
-import * as DocumentPicker from 'expo-document-picker';
 import { useState } from 'react';
 import { ActivityIndicator, Linking, Text, View } from 'react-native';
 import { ApiError, lookupVideoByFile, lookupVideoByLink, videoStatus, type VideoResult } from './api';
+import { pickFile as pickDocument } from './pickFile';
 import { Button, ErrorText, Hint, Input, RatingBadge, Section, percent, styles, usePolling } from './ui';
 
 type Picked = { uri: string; name: string };
@@ -36,10 +36,9 @@ export function VideoSection() {
   };
 
   const pickFile = async () => {
-    const picked = await DocumentPicker.getDocumentAsync({ type: 'video/*', copyToCacheDirectory: true });
-    if (picked.canceled) return;
-    const asset = picked.assets[0];
-    setFile({ uri: asset.uri, name: asset.name });
+    const picked = await pickDocument('video/*');
+    if (!picked) return;
+    setFile({ uri: picked.uri, name: picked.name });
     setNeedComments(false);
     setError(null);
   };

@@ -1,9 +1,9 @@
-import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { uploadExport, type ExportResult } from './api';
 import { extractExport } from './exportExtract';
+import { pickFile } from './pickFile';
 import { Button, ErrorText, Hint, RatingBadge, Reasons, Section } from './ui';
 
 export function ExportSection() {
@@ -14,19 +14,22 @@ export function ExportSection() {
   const pickAndUpload = async () => {
     setError(null);
     setResult(null);
-    const picked = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true });
-    if (picked.canceled) return;
+    const picked = await pickFile(['application/json', 'text/plain', '*/*']);
+    if (!picked) return;
     setBusy(true);
-    const cached = new File(picked.assets[0].uri);
+    const file = new File(picked.uri);
     try {
       // Read and extract on the phone; only usernames, counts and your comments are sent.
-      const payload = extractExport(await cached.text());
+      const payload = extractExport(await file.text());
       setResult(await uploadExport(payload));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      // The picker copied the export (with your DMs) into our cache: remove it.
-      try { if (cached.exists) cached.delete(); } catch { /* best effort */ }
+      // On iOS the picker copied the export (with your DMs) into our cache: remove that copy.
+      // Never delete otherwise: on Android the URI points at the user's ORIGINAL file.
+      if (picked.isOurCopy) {
+        try { if (file.exists) file.delete(); } catch { /* best effort */ }
+      }
       setBusy(false);
     }
   };
