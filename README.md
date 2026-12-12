@@ -80,7 +80,7 @@ Set `Reports:PublicBaseUrl` in `backend/BotReport.Api/appsettings.Development.js
 
 ## Known limitations
 
-- **Ratings are uncalibrated** until iteration 3. The app should say so.
+- **Ratings are uncalibrated** until iteration 3. The app header says ratings are estimates; the shared report page doesn't.
 - **Video scores reflect the first 50 comments** (TikTok's ranked order). Bots may be over- or under-represented there.
 - **A bio code proves control of an account, not innocence.** Bot operators control their bots' bios, so the human review step matters.
 - **Coverage depends on usage.** Video and audience scores exist only where users (or discovery) have looked.

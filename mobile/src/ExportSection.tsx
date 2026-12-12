@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { uploadExport, type ExportResult } from './api';
 import { extractExport } from './exportExtract';
-import { Button, ErrorText, Hint, RatingBadge, Section } from './ui';
+import { Button, ErrorText, Hint, RatingBadge, Reasons, Section } from './ui';
 
 export function ExportSection() {
   const [result, setResult] = useState<ExportResult | null>(null);
@@ -43,8 +43,7 @@ export function ExportSection() {
         <View style={{ gap: 4 }}>
           <Text style={{ fontWeight: '600' }}>@{result.username}</Text>
           {result.account && <RatingBadge label="You" rating={result.account.rating} />}
-          <Hint>{result.commentsStored} of your comments were checked.</Hint>
-          {result.account?.reasons.map((r) => <Text key={r} style={{ fontSize: 13 }}>• {r}</Text>)}
+          {result.account && <Reasons reasons={result.account.reasons} />}
         </View>
       )}
     </Section>

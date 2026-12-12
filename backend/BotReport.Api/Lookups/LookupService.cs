@@ -97,7 +97,7 @@ public sealed class LookupService(
         if (account is null)
             return LookupResult<AudienceReportStatus>.Fail(404, "accountNotFound", $"We couldn't find @{username} on TikTok.");
         if (!CanRequestAudience(account))
-            return LookupResult<AudienceReportStatus>.Fail(409, "privateAccount", "This account is private, so its videos can't be analysed.");
+            return LookupResult<AudienceReportStatus>.Fail(409, "privateAccount", "This account is private, so its videos can't be analyzed.");
 
         var popular = await VideoListAsync(username, VideoSort.Popular, ct);
         var latest = await VideoListAsync(username, VideoSort.Latest, ct);
@@ -106,7 +106,7 @@ public sealed class LookupService(
         var target = o.AudiencePopularCount + o.AudienceRecentCount;
         chosen.AddRange(popular.Where(id => !chosen.Contains(id)).Take(target - chosen.Count)); // top up if few recent
         if (chosen.Count == 0)
-            return LookupResult<AudienceReportStatus>.Fail(404, "noVideos", $"@{username} has no public videos to analyse.");
+            return LookupResult<AudienceReportStatus>.Fail(404, "noVideos", $"@{username} has no public videos to analyze.");
 
         var now = time.GetUtcNow();
         var scoredIds = new List<string>();

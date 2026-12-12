@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Text, View } from 'react-native';
 import { ApiError, lookupVideoByFile, lookupVideoByLink, videoStatus, type VideoResult } from './api';
 import { Button, ErrorText, Hint, Input, RatingBadge, Section, percent, styles, usePolling } from './ui';
 
@@ -81,14 +81,17 @@ export function VideoSection() {
             @{result.owner} · video …{result.videoId.slice(-8)}
           </Text>
           {result.status === 'updating' ? (
-            <Hint>Updating… {result.pendingCommenters} commenters still being checked</Hint>
+            <View style={styles.row}>
+              <ActivityIndicator />
+              <Hint>Analyzing…</Hint>
+            </View>
           ) : (
             <>
               <RatingBadge label="Video" rating={result.rating} />
               <Hint>
                 {result.botShare != null
-                  ? `${percent(result.botShare)} of ${result.commentersScored} sampled commenters look like bots`
-                  : 'Not enough commenters to score'}
+                  ? `${percent(result.botShare)} suspected bots`
+                  : 'Not enough comments to score this video'}
               </Hint>
             </>
           )}

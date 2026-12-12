@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import type { Rating } from './api';
 
@@ -42,6 +42,20 @@ export const ErrorText = ({ message }: { message: string | null }) =>
 
 export const Hint = ({ children }: { children: React.ReactNode }) => <Text style={styles.hint}>{children}</Text>;
 
+/** Collapsed by default: a "Why this rating?" toggle that expands into the list of reasons. */
+export function Reasons({ reasons }: { reasons: string[] }) {
+  const [open, setOpen] = useState(false);
+  if (reasons.length === 0) return null;
+  return (
+    <View>
+      <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} hitSlop={8}>
+        <Text style={styles.link}>{open ? '▾ Hide reasons' : '▸ Why this rating?'}</Text>
+      </Pressable>
+      {open && reasons.map((r) => <Text key={r} style={styles.reason}>• {r}</Text>)}
+    </View>
+  );
+}
+
 export const percent = (share: number | null | undefined) => (share == null ? '–' : `${Math.round(share * 100)}%`);
 
 /** Calls `tick` every `ms` while `active`; stops when it returns true or the component unmounts. */
@@ -82,4 +96,6 @@ export const styles = StyleSheet.create({
   hint: { color: '#57606a', fontSize: 13 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   grow: { flex: 1 },
+  link: { color: '#0969da', fontWeight: '600', paddingVertical: 2 },
+  reason: { fontSize: 13, marginLeft: 8, marginTop: 2 },
 });

@@ -166,7 +166,7 @@ The **computed** score is kept internally and still feeds video and audience bot
 
 ## Calibration (deferred to iteration 3)
 
-Until then, ratings are uncalibrated estimates, and the app should say so.
+Until then, ratings are uncalibrated estimates. The app header says ratings are estimates, but the shared report page doesn't carry that wording (user decision, 2026-12-12).
 1. Hand-label ~200 accounts (obvious bots, obvious humans, unclear).
 2. Pick thresholds that keep false reds low, since calling a real person a bot is the costlier mistake.
 3. Consider replacing the hand weights with a small logistic regression over the same factors, plus extras we already store at no extra cost: `hearts`, and username patterns like `user8273649201`.

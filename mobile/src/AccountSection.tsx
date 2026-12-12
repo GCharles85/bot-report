@@ -1,14 +1,14 @@
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
-import { audienceReportStatus, lookupAccount, startAudienceReport, type AudienceReportStatus, type Report } from './api';
-import { downloadAndShareCsv } from './csv';
-import { Button, ErrorText, Hint, Input, RatingBadge, Section, percent, styles, usePolling } from './ui';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { audienceReportStatus, lookupAccount, startAudienceReport, type Report } from './api';
+import { downloadCsv, shareCsv } from './csv';
+import { Button, ErrorText, Hint, Input, RatingBadge, Reasons, Section, percent, styles, usePolling } from './ui';
 
 export function AccountSection() {
   const [username, setUsername] = useState('');
   const [report, setReport] = useState<Report | null>(null);
-  const [progress, setProgress] = useState<AudienceReportStatus | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
   const [busy, setBusy] = useState<'lookup' | 'audience' | 'csv' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -28,7 +28,7 @@ export function AccountSection() {
   const lookup = () =>
     run('lookup', async () => {
       setReport(null);
-      setProgress(null);
+      setAnalyzing(false);
       setCopied(false);
       setReport(await lookupAccount(username));
     });
@@ -38,19 +38,19 @@ export function AccountSection() {
       if (!report) return;
       const status = await startAudienceReport(report.username);
       if (status.status === 'complete' && status.report) setReport(status.report);
-      else setProgress(status);
+      else setAnalyzing(true);
     });
 
-  // While the audience report is "updating", poll until it's complete.
-  usePolling(progress?.status === 'updating', 3000, async () => {
+  // While the audience is being analyzed, poll quietly until the report is ready.
+  usePolling(analyzing, 3000, async () => {
     if (!report) return true;
     const status = await audienceReportStatus(report.username);
     if (status.status === 'complete' && status.report) {
       setReport(status.report);
-      setProgress(null);
+      setAnalyzing(false);
+      setCopied(false);
       return true;
     }
-    setProgress(status);
     return false;
   });
 
@@ -75,30 +75,21 @@ export function AccountSection() {
           {report.account && (
             <>
               <RatingBadge label="Account" rating={report.account.rating} />
-              <Hint>
-                {report.account.score != null ? `score ${report.account.score.toFixed(2)}` : 'no score yet'}
-                {report.account.confidence === 'low' ? ' · low confidence' : ''}
-              </Hint>
-              {report.account.reasons.map((r) => (
-                <Text key={r} style={{ fontSize: 13 }}>• {r}</Text>
-              ))}
+              {report.account.confidence === 'low' && <Hint>Low confidence</Hint>}
+              <Reasons reasons={report.account.reasons} />
             </>
           )}
 
-          {report.audience?.botShare != null ? (
+          {analyzing ? (
+            <View style={styles.row}>
+              <ActivityIndicator />
+              <Hint>Analyzing audience…</Hint>
+            </View>
+          ) : report.audience?.botShare != null ? (
             <>
               <RatingBadge label="Audience" rating={report.audience.rating} />
-              <Hint>{percent(report.audience.botShare)} of sampled commenters look like bots ({report.audience.videosScored} videos)</Hint>
+              <Hint>{percent(report.audience.botShare)} suspected bots</Hint>
             </>
-          ) : (
-            <Hint>Audience: not scored yet</Hint>
-          )}
-
-          {progress ? (
-            <Hint>
-              Building audience report… {progress.videosComplete}/{progress.videosTotal} videos done
-              {progress.pendingCommenters > 0 ? `, ${progress.pendingCommenters} commenters pending` : ''}
-            </Hint>
           ) : (
             report.canRequestAudienceReport && (
               <Button title="Get audience report" onPress={requestAudience} busy={busy === 'audience'} />
@@ -108,33 +99,12 @@ export function AccountSection() {
           <View style={styles.row}>
             <View style={styles.grow}><Button title={copied ? 'Copied!' : 'Copy link'} onPress={copyLink} /></View>
             <View style={styles.grow}>
-              <Button title="Download CSV" busy={busy === 'csv'} onPress={() => run('csv', () => downloadAndShareCsv(report))} />
+              <Button title="Download CSV" onPress={() => run('csv', () => downloadCsv(report))} />
             </View>
           </View>
-
-          {report.videos.length === 0 ? (
-            <Hint>No videos scored yet.</Hint>
-          ) : (
-            <View>
-              <View style={[styles.row, { borderBottomWidth: 1, borderColor: '#d0d7de', paddingBottom: 4 }]}>
-                <Text style={[styles.grow, { fontWeight: '600' }]}>Video</Text>
-                <Text style={{ width: 86, fontWeight: '600' }}>Uploaded</Text>
-                <Text style={{ width: 110, fontWeight: '600' }}>Rating</Text>
-              </View>
-              {report.videos.map((v) => (
-                <Pressable key={v.videoId} onPress={() => Linking.openURL(v.link)} style={[styles.row, { paddingVertical: 4 }]}>
-                  <Text style={[styles.grow, { color: '#0969da' }]} numberOfLines={1}>…{v.videoId.slice(-8)}</Text>
-                  <Text style={{ width: 86 }}>{v.uploadedAt?.slice(0, 10) ?? '–'}</Text>
-                  <Text style={{ width: 110 }}>
-                    <RatingBadge rating={v.rating} /> {percent(v.botShare)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
+          <Text style={styles.link} onPress={() => run('csv', () => shareCsv(report))}>Share CSV file…</Text>
         </View>
       )}
     </Section>
   );
 }
-

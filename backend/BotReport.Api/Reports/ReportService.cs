@@ -108,7 +108,7 @@ public sealed class ReportService(IDocumentStore store, IOptionsMonitor<ReportOp
           .Append("th,td{border-bottom:1px solid #ddd;padding:6px;text-align:left;font-size:14px}.green{color:#1a7f37}.yellow{color:#9a6700}.red{color:#cf222e}.unknown{color:#666}")
           .Append("small{color:#666}</style></head><body>");
         sb.Append("<h1>Bot Report: @").Append(h.Encode(report.Username)).Append("</h1>");
-        sb.Append("<p><small>Snapshot taken ").Append(h.Encode(Iso(report.CreatedAt))).Append(". Ratings are uncalibrated estimates.</small></p>");
+        sb.Append("<p><small>Snapshot taken ").Append(h.Encode(Iso(report.CreatedAt))).Append(".</small></p>");
 
         if (report.Account is { } a)
         {
@@ -118,7 +118,7 @@ public sealed class ReportService(IDocumentStore store, IOptionsMonitor<ReportOp
             sb.Append("</ul>");
         }
         sb.Append("<p><b>Audience:</b> ")
-          .Append(report.Audience is { BotShare: { } share } au ? $"{Badge(au.Rating)} ({share:P0} suspected, {au.VideosScored} videos)" : "not scored yet")
+          .Append(report.Audience is { BotShare: { } share } au ? $"{Badge(au.Rating)} ({Pct(share)} suspected bots)" : "not scored yet")
           .Append("</p>");
 
         if (report.Videos.Count == 0)
@@ -133,7 +133,7 @@ public sealed class ReportService(IDocumentStore store, IOptionsMonitor<ReportOp
                 sb.Append("<tr><td><a href=\"").Append(h.Encode(v.Link)).Append("\">").Append(h.Encode(v.VideoId)).Append("</a></td>")
                   .Append("<td>").Append(h.Encode(v.UploadedAt?.ToString("yyyy-MM-dd") ?? "")).Append("</td>")
                   .Append("<td>").Append(Badge(v.Rating)).Append("</td>")
-                  .Append("<td>").Append(v.BotShare is { } b ? b.ToString("P0", CultureInfo.InvariantCulture) : "–").Append("</td>")
+                  .Append("<td>").Append(v.BotShare is { } b ? Pct(b) : "–").Append("</td>")
                   .Append("<td>").Append(h.Encode(v.ScoredAt.ToString("yyyy-MM-dd"))).Append("</td></tr>");
             }
             sb.Append("</table>");
@@ -143,6 +143,8 @@ public sealed class ReportService(IDocumentStore store, IOptionsMonitor<ReportOp
     }
 
     private static string Badge(Rating r) => $"<span class=\"{Lower(r)}\">● {Lower(r).ToUpperInvariant()}</span>";
+
+    private static string Pct(double share) => $"{Math.Round(share * 100):0}%";
 
     private static string Lower(Rating r) => r.ToString().ToLowerInvariant();
 

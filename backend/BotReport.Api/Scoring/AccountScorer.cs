@@ -62,7 +62,7 @@ public static class AccountScorer
         {
             var inflamed = comments.Count(c => c.Inflammatory);
             inflammatory = inflamed * 2 > comments.Count ? 1 : 0;
-            if (inflammatory > 0) reasons.Add($"{inflamed} of {comments.Count} comments seen are inflammatory");
+            if (inflammatory > 0) reasons.Add($"{Math.Round((double)inflamed / comments.Count * 100)}% of its comments are inflammatory");
 
             var self = SpamDetector.SelfRepetition(comments.Select(c => c.Text).ToList(), o.SelfDuplicateSimilarity);
             spam = SpamDetector.Risk(self, input.CrossAccountDuplication);
@@ -76,7 +76,7 @@ public static class AccountScorer
         }
         else
         {
-            reasons.Add("too few comments seen to judge tone");
+            reasons.Add("not enough comments yet to judge tone");
         }
         factors["inflammatory"] = inflammatory;
         factors["spam"] = spam;
@@ -84,8 +84,8 @@ public static class AccountScorer
         // --- association factors (need enough distinct videos / pages)
         var videoAssoc = AssociationRisk(input.VideoAssociations, o);
         var audienceAssoc = AssociationRisk(input.AudienceAssociations, o);
-        if (videoAssoc > 0) reasons.Add($"comments under bot-heavy videos ({Math.Round(videoAssoc!.Value * 100)}% of {input.VideoAssociations.Count})");
-        if (audienceAssoc > 0) reasons.Add($"comments on bot-heavy pages ({Math.Round(audienceAssoc!.Value * 100)}% of {input.AudienceAssociations.Count})");
+        if (videoAssoc > 0) reasons.Add("often comments under bot-heavy videos");
+        if (audienceAssoc > 0) reasons.Add("often comments on pages with bot-heavy audiences");
         factors["videoAssoc"] = videoAssoc;
         factors["audienceAssoc"] = audienceAssoc;
 
@@ -115,7 +115,7 @@ public static class AccountScorer
         if (rating == Rating.Red && !hasBadBehaviour)
         {
             rating = Rating.Yellow;
-            reasons.Add("capped at yellow: no bad comment behaviour seen");
+            reasons.Add("capped at yellow: no bad comment behavior seen");
         }
 
         return new AccountScore
