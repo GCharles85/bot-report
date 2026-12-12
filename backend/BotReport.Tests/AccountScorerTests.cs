@@ -148,11 +148,19 @@ public class AccountScorerTests
     }
 
     [Fact]
-    public void MissingCreationDate_IsUnknown()
+    public void MissingCreationDate_CountsAsNoAgeRisk_WithLowConfidence()
     {
-        var p = Profile(100, 3, 10, 10);
+        var p = Profile(5, 3, 900, 10); // brand new, few posts, follows far more than followed
         p.CreatedAt = null;
-        Assert.Equal(Rating.Unknown, Score(p).Rating);
+        var s = Score(p, Comments(Friendly));
+        var sameButOld = Score(Profile(3000, 3, 900, 10), Comments(Friendly));
+
+        Assert.NotEqual(Rating.Unknown, s.Rating);
+        Assert.Equal(sameButOld.Score, s.Score); // an unknown age scores like a zero-risk age
+        Assert.Null(s.Factors["age"]);
+        Assert.Equal(Confidence.Low, s.Confidence);
+        Assert.Equal(Confidence.High, sameButOld.Confidence);
+        Assert.Contains("account age unknown", s.Reasons);
     }
 
     [Fact]

@@ -158,10 +158,10 @@ Polls the request above (same body). The report is created once, when the last v
 | field | purpose |
 |---|---|
 | `link` | share link. **Preferred.** A full URL is parsed for free; a short `vm.`/`vt.` link costs 1 `tiktok_video` call |
-| `file` | the downloaded video (fallback) |
-| `username` | owner. Required with `file` |
+| `fileName` + `durationSeconds` | the downloaded video's name and length (fallback). The app reads the length from the MP4 header on the phone, so the **video is never uploaded** |
+| `file` | the video itself. Still accepted (older clients, tests); the server then reads the name and length and discards the bytes |
+| `username` | owner. Required with `fileName` / `file` |
 | `comments` | up to 3 comment texts, used to narrow candidates when the file has no id |
-| `fileName` | the original file name, sent by the app because the picker may upload a renamed cache copy |
 
 Response `200`:
 ```json

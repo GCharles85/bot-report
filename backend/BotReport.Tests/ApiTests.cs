@@ -276,6 +276,40 @@ public class VideoLookupApiTests
         Assert.Equal("usernameRequired", body["reason"]!.GetValue<string>());
     }
 
+    [Fact]
+    public async Task FileNameAndDurationOnly_NoVideoBytes_MatchesByFilename()
+    {
+        using var host = new ApiHost();
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent("demo_red_creator_7993000000002000006.mp4"), "fileName" },
+            { new StringContent("14"), "durationSeconds" },
+            { new StringContent("demo_red_creator"), "username" },
+        };
+        var body = await host.LookupVideoAsync(form);
+        Assert.Equal("filename", body["matchedBy"]!.GetValue<string>());
+        Assert.Equal("7993000000002000006", body["videoId"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task NameAndDurationWithoutId_PlusComments_MatchesByComments()
+    {
+        using var host = new ApiHost();
+        var readme = await File.ReadAllLinesAsync(Path.Combine(host.SampleUploads, "README.md"));
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent("my_saved_tiktok.mp4"), "fileName" },
+            { new StringContent("demo_green_creator"), "username" },
+        };
+        using (var stream = File.OpenRead(Path.Combine(host.SampleUploads, "my_saved_tiktok.mp4")))
+            form.Add(new StringContent(BotReport.Api.VideoMatching.Mp4Duration.TryReadSeconds(stream)!.Value
+                .ToString(System.Globalization.CultureInfo.InvariantCulture)), "durationSeconds");
+        foreach (var c in readme.Where(l => l.StartsWith("  - `")).Select(l => l.Trim()[3..^1])) form.Add(new StringContent(c), "comments");
+
+        var body = await host.LookupVideoAsync(form);
+        Assert.Equal("comments", body["matchedBy"]!.GetValue<string>());
+    }
+
     private static MultipartFormDataContent FileForm(string path, string username)
     {
         var file = new ByteArrayContent(File.ReadAllBytes(path));

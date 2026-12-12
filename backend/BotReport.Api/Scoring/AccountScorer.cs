@@ -24,9 +24,9 @@ public static class AccountScorer
         };
 
         var profile = input.Profile;
-        if (profile?.CreatedAt is not { } createdAt)
+        if (profile is null)
         {
-            reasons.Add(profile is null ? "profile not pulled yet" : "account age unknown");
+            reasons.Add("profile not pulled yet");
             return new AccountScore
             {
                 Rating = Rating.Unknown, Score = null, Confidence = Confidence.Low,
@@ -35,9 +35,20 @@ public static class AccountScorer
         }
 
         // --- profile factors
-        var ageDays = (input.Now - createdAt).TotalDays;
-        var age = AgeRisk(ageDays);
-        reasons.Add(AgeReason(ageDays));
+        // Use the creation date when we have it. Without it (e.g. an export upload whose profile can't be
+        // pulled) age counts as no risk, like an unknown inflammatory factor, and confidence drops to low.
+        double age = 0;
+        var ageKnown = profile.CreatedAt is not null;
+        if (profile.CreatedAt is { } createdAt)
+        {
+            var ageDays = (input.Now - createdAt).TotalDays;
+            age = AgeRisk(ageDays);
+            reasons.Add(AgeReason(ageDays));
+        }
+        else
+        {
+            reasons.Add("account age unknown");
+        }
 
         var lowContent = LowContentRisk(profile.Posts);
         reasons.Add(profile.Posts == 1 ? "1 post" : $"{profile.Posts:N0} posts");
@@ -51,7 +62,7 @@ public static class AccountScorer
                 reasons.Add($"follows {profile.Following:N0} accounts but has {profile.Followers:N0} followers");
         }
 
-        factors["age"] = age;
+        factors["age"] = ageKnown ? age : null;
         factors["lowContent"] = lowContent;
         factors["followRatio"] = followRatio;
 
@@ -62,16 +73,16 @@ public static class AccountScorer
         {
             var inflamed = comments.Count(c => c.Inflammatory);
             inflammatory = inflamed * 2 > comments.Count ? 1 : 0;
-            if (inflammatory > 0) reasons.Add($"{Math.Round((double)inflamed / comments.Count * 100)}% of its comments are inflammatory");
+            if (inflammatory > 0) reasons.Add($"{Math.Round((double)inflamed / comments.Count * 100)}% of their comments are inflammatory");
 
             var self = SpamDetector.SelfRepetition(comments.Select(c => c.Text).ToList(), o.SelfDuplicateSimilarity);
             spam = SpamDetector.Risk(self, input.CrossAccountDuplication);
             if (spam > 0)
             {
                 if (self >= input.CrossAccountDuplication)
-                    reasons.Add($"{Math.Round(self * 100)}% of its comments repeat each other");
+                    reasons.Add($"{Math.Round(self * 100)}% of their comments repeat each other");
                 else
-                    reasons.Add($"{Math.Round(input.CrossAccountDuplication * 100)}% of its comments are copied from/by other accounts");
+                    reasons.Add($"{Math.Round(input.CrossAccountDuplication * 100)}% of their comments are copied from/by other accounts");
             }
         }
         else
@@ -122,7 +133,7 @@ public static class AccountScorer
         {
             Rating = rating,
             Score = Math.Round(score, 3),
-            Confidence = behaviourKnown ? Confidence.High : Confidence.Low,
+            Confidence = behaviourKnown && ageKnown ? Confidence.High : Confidence.Low,
             Factors = factors.ToDictionary(kv => kv.Key, kv => kv.Value is { } v ? Math.Round(v, 3) : (double?)null),
             Reasons = reasons,
             ComputedAt = input.Now,

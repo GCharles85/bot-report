@@ -48,8 +48,12 @@ public static class Endpoints
             if (!request.HasFormContentType) return Error(400, "formRequired", "Send the lookup as multipart/form-data.");
             var form = await request.ReadFormAsync(ct);
             var file = form.Files.GetFile("file");
-            double? duration = null;
-            if (file is not null)
+            // The app reads the video's length on the phone and sends only fileName + durationSeconds,
+            // so the video itself never leaves the phone. Uploading the file still works (older clients, tests).
+            var fileName = form["fileName"].ToString() is { Length: > 0 and <= 255 } original ? original : file?.FileName;
+            double? duration = double.TryParse(form["durationSeconds"].ToString(), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var sent) && sent is > 0 and < 86_400 ? sent : null;
+            if (file is not null && duration is null)
             {
                 // Only the name and the container's duration are used; the video itself is never stored.
                 await using var stream = file.OpenReadStream();
@@ -58,9 +62,8 @@ public static class Endpoints
             var lookup = new VideoLookupRequest
             {
                 Link = form["link"].ToString(),
-                HasFile = file is not null,
-                // The phone may upload a renamed cache copy, so the app also sends the original name.
-                FileName = form["fileName"].ToString() is { Length: > 0 and <= 255 } original ? original : file?.FileName,
+                HasFile = file is not null || !string.IsNullOrEmpty(fileName),
+                FileName = fileName,
                 FileDurationSeconds = duration,
                 Username = form["username"].ToString(),
                 Comments = form["comments"].Select(c => c ?? "").Where(c => c.Length is > 0 and <= 2_200).Take(3).ToList(),

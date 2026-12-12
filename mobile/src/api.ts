@@ -1,5 +1,6 @@
 import { fetch } from 'expo/fetch';
-import { File } from 'expo-file-system';
+import { File, FileMode } from 'expo-file-system';
+import { readMp4DurationSeconds } from './mp4Duration';
 import type { ExportPayload } from './exportExtract';
 
 /** Set in .env (EXPO_PUBLIC_API_URL=http://<your PC's LAN IP>:5080) — see README. */
@@ -120,12 +121,35 @@ export async function lookupVideoByFile(
   username: string,
   comments: string[],
 ): Promise<VideoResult> {
+  // The video never leaves the phone: we send its name (which often contains the video id) and its
+  // length (read from the file's header), which the server uses to narrow down the candidates.
+  const durationSeconds = await videoDurationSeconds(file.uri);
   const form = new FormData();
-  form.append('file', new File(file.uri));
-  form.append('fileName', file.name); // the uploaded copy may be renamed; the original name can contain the id
+  form.append('fileName', file.name);
+  if (durationSeconds != null) form.append('durationSeconds', durationSeconds.toFixed(3));
   form.append('username', username);
   for (const c of comments) if (c.trim()) form.append('comments', c.trim());
   return (await call<VideoResult>('/api/videos/lookup', { method: 'POST', body: form })).body;
+}
+
+/** Reads the length from the MP4/MOV header via random access: only a few small reads, not the whole file. */
+async function videoDurationSeconds(uri: string): Promise<number | null> {
+  let handle: ReturnType<File['open']> | null = null;
+  try {
+    handle = new File(uri).open(FileMode.ReadOnly);
+    const h = handle;
+    return await readMp4DurationSeconds({
+      size: h.size ?? 0,
+      read: async (offset, length) => {
+        h.offset = offset;
+        return h.readBytes(length);
+      },
+    });
+  } catch {
+    return null; // not fatal: the server can still match by file name or pasted comments
+  } finally {
+    handle?.close();
+  }
 }
 
 export const videoStatus = async (videoId: string) =>

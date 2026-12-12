@@ -29,7 +29,7 @@ Seven factors in three groups, each a **risk** in `[0,1]` (higher = more bot-lik
 
 ### Profile factors (from one `tiktok_profile` call)
 
-**Age**, from `profile.created_at`. If that's missing, the account is `unknown`.
+**Age**, from `profile.created_at`. If that's missing (e.g. an export upload whose profile can't be pulled), age counts as **no risk** (0), the reason says "account age unknown", and confidence is low (decided 2026-12-12). An account is `unknown` only when we have no profile at all.
 
 | age | < 30 d | 30–90 d | 90 d–1 y | 1–2 y | > 2 y |
 |---|---|---|---|---|---|
@@ -85,7 +85,7 @@ rating = green   if score < 0.25
          yellow  if score < 0.50
          red     otherwise
          BUT red requires behaviour evidence (inflammatory > 0 or spam > 0), else capped at yellow
-unknown if age is unknown
+unknown if there is no profile at all (a missing age alone counts as 0 risk, confidence low)
 ```
 
 Consequences, by design:

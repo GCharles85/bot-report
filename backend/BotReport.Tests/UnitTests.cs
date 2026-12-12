@@ -30,6 +30,18 @@ public class TextAndSpamTests
     }
 
     [Fact]
+    public void SelfRepetition_IgnoresEmojiOnlyComments() =>
+        Assert.Equal(0, SpamDetector.SelfRepetition(["😂😂", "🔥", "❤️❤️❤️", "!!!", "this made my whole day", "the editing is so clean"], 0.9));
+
+    [Fact]
+    public void SelfRepetition_ShortTextStillCounts() =>
+        Assert.Equal(1.0, SpamDetector.SelfRepetition(["😂", "nice 🔥", "nice 🔥", "Nice!!"], 0.9));
+
+    [Fact]
+    public void SelfRepetition_StillCatchesCopyPasteAmongReactions() =>
+        Assert.Equal(1.0, SpamDetector.SelfRepetition(["😂", "🔥", "check my profile!!", "Check my profile", "check my profile 💯"], 0.9));
+
+    [Fact]
     public void SelfRepetition_VariedCommentsAreZero() =>
         Assert.Equal(0, SpamDetector.SelfRepetition(["this made my day", "the editing is clean", "part two please"], 0.9));
 

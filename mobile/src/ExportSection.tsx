@@ -46,6 +46,13 @@ export function ExportSection() {
         <View style={{ gap: 4 }}>
           <Text style={{ fontWeight: '600' }}>@{result.username}</Text>
           {result.account && <RatingBadge label="You" rating={result.account.rating} />}
+          {result.account && (
+            <Hint>
+              {result.account.confidence === 'low'
+                ? 'Low confidence: some information is missing, so this rating may change.'
+                : 'High confidence'}
+            </Hint>
+          )}
           {result.account && <Reasons reasons={result.account.reasons} />}
         </View>
       )}

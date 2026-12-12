@@ -75,7 +75,11 @@ export function AccountSection() {
           {report.account && (
             <>
               <RatingBadge label="Account" rating={report.account.rating} />
-              {report.account.confidence === 'low' && <Hint>Low confidence</Hint>}
+              <Hint>
+                {report.account.confidence === 'low'
+                  ? 'Low confidence: some information is missing, so this rating may change.'
+                  : 'High confidence'}
+              </Hint>
               <Reasons reasons={report.account.reasons} />
             </>
           )}
