@@ -6,6 +6,10 @@ obj/
 
 # Runtime data (scores, reports, uploads) — mock SearchApi data IS committed
 data/docstore/
+# Real data from Live mode: never commit
+data/docstore-live/
+data/searchapi-recorded/
+data/logs/
 
 # Secrets
 .env

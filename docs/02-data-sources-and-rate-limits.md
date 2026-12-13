@@ -71,12 +71,28 @@ Recomputing the delay every time has three effects:
 - When user lookups pull commenter profiles early (charged to this lane), it slows down by the same amount.
 - It can never overspend.
 
-### Throttling and retries (`HttpSearchApiClient`, iteration 2)
-Built on `System.Threading.RateLimiting` + `Microsoft.Extensions.Http.Resilience` (Polly v8):
-1. **Hourly limiter:** token bucket at 80% of the cap (1,600/h), refilled continuously.
-2. **Concurrency 2** to start; raise it only after seeing no 429s.
-3. **Budget guard:** persisted per-lane counters in `budget.json`, reset on the billing date.
-4. **Retries:** on 429, 5xx and timeouts. Exponential backoff with jitter (base 2 s, ×5, cap 60 s); honour `Retry-After` if present. Never retry other 4xx errors.
+### Live client (`HttpSearchApiClient`, built 2026-12-13)
+Switched on with `SearchApi:Mode = Live` (default `Mock`). Behaviour:
+- **Auth:** `Authorization: Bearer` from `SearchApi:ApiKey` (user-secrets locally). Live mode refuses to start without it.
+- **Parameters:** `tiktok_profile?username=`, `tiktok_profile_videos?username=&sort_by=popular|latest`, `tiktok_comments?video_id=`, `tiktok_video?url=`.
+- **Answers:**
+  - 2xx with data → parsed, and counted in the budget (SearchApi bills only successful requests).
+  - 2xx with an `error` and no data, or 400/404 → `null` ("not found"), not counted.
+  - 401/403/402 → a configuration error (bad key or no credits). It surfaces as 503 and is never shown as "not found".
+  - 429/5xx/timeouts → retried (below). If they still fail, the API returns 503 `dataSourceUnavailable`.
+  - 429 with `"You have used all of the searches for the month…"` is **not** a rate limit (seen 2026-12-13 on the trial plan): it isn't retried. The budget is marked `planExhaustedUntil` = now + 1 h: until then the background queue makes no calls, but a person's lookup still tries (a refused call is free and fails fast with 429 `budgetExhausted`), and any successful call lifts the pause, so an upgraded plan works straight away. Commenters that couldn't be pulled count as checked (rated unknown) so scores still finish; they're retried after 10 minutes, and a score with skipped commenters (`commentersSkipped > 0`) is redone instead of reused.
+- **Live data is kept apart:** the doc store switches to `data/docstore-live/`. With `SearchApi:RecordResponses` (on in Development), raw responses are saved to `data/searchapi-recorded/<engine>/`. Both are git-ignored because they hold real data, and the key is scrubbed from recordings.
+- **Test cap:** `SearchApi:TestHardStop` (300 in Development) lowers the monthly hard stop in Live mode only.
+- **Probe:** `dotnet run --project BotReport.Api -- probe [shortLink] [privateUsername]` makes about 5 calls (one per engine plus a made-up username) and reports what parsed.
+
+### Throttling and retries
+Built now (in `HttpSearchApiClient`, no extra packages):
+1. **Concurrency 2** to start (`SearchApi:MaxConcurrency`); raise it only after seeing no 429s.
+2. **Budget guard:** persisted per-lane counters in `budget.json`, reset each calendar month. Checked before every call.
+3. **Retries:** on 429, 5xx and timeouts (30 s per attempt). Exponential backoff with jitter (base 2 s, ×5, cap 60 s), up to 4 attempts; honour `Retry-After` if present. Never retry other 4xx errors.
+
+Added with the background service (iteration 2), when call volume makes them matter:
+4. **Hourly limiter:** token bucket at 80% of the cap (1,600/h), refilled continuously.
 5. **Circuit breaker:** if > 50% of calls fail within 1 minute, pause for 2 minutes.
 6. **Priority:** user lookups (and the commenter profiles they trigger) always go ahead of background work.
 7. **Cache first:** comments pages are reused for 24 h. Profiles are reused until stale (> 30 days) *and* needed ([03](03-scoring.md#recalculation-and-history)).

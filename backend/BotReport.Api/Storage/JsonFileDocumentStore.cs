@@ -10,6 +10,9 @@ public sealed class DocStoreOptions
 {
     /// <summary>Folder holding the doc store. Relative paths resolve against the content root.</summary>
     public string Root { get; set; } = "../../data/docstore";
+
+    /// <summary>Used instead of <see cref="Root"/> when SearchApi:Mode is Live, so real data never mixes with demo data.</summary>
+    public string LiveRoot { get; set; } = "../../data/docstore-live";
 }
 
 /// <summary>

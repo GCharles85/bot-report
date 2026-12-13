@@ -25,6 +25,8 @@ public sealed class ReportResponse
     public AudienceScore? Audience { get; set; }
     public List<ReportVideoRow> Videos { get; set; } = [];
     public bool CanRequestAudienceReport { get; set; }
+    /// <summary>An audience report was started and is still checking commenters (the app resumes its progress bar).</summary>
+    public bool AudienceReportInProgress { get; set; }
 }
 
 /// <summary>Immutable report snapshots, their CSV and their shareable HTML page.</summary>

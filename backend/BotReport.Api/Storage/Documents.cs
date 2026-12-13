@@ -161,6 +161,8 @@ public sealed class VideoScore
     public ScoreStatus Status { get; set; } = ScoreStatus.Updating;
     public int PendingCommenters { get; set; }
     public int CommentersScored { get; set; }
+    /// <summary>Commenters we couldn't check (e.g. out of searches). A score with skips is redone on the next request.</summary>
+    public int CommentersSkipped { get; set; }
     public DateTimeOffset ComputedAt { get; set; }
 }
 
@@ -213,4 +215,6 @@ public sealed class BudgetDoc
     public string Month { get; set; } = "";
     public int UserCalls { get; set; }
     public int BackgroundCalls { get; set; }
+    /// <summary>Set when SearchApi says the plan has no searches left; the background queue waits until then.</summary>
+    public DateTimeOffset? PlanExhaustedUntil { get; set; }
 }

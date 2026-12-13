@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using BotReport.Api.SearchApi;
+using BotReport.Api.Storage;
 
 namespace BotReport.Api.Lookups;
 
@@ -17,12 +18,14 @@ public sealed class ProfileQueue(IServiceProvider services, ILogger<ProfileQueue
     private readonly Channel<string> _channel = Channel.CreateUnbounded<string>();
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _waiting = new(); // username → videoIds
     private readonly ConcurrentDictionary<string, byte> _queued = new();
-    private readonly ConcurrentDictionary<string, byte> _failed = new(); // not retried until restart
+    /// <summary>Pulls that failed, and when they may be tried again.</summary>
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _failed = new();
+    private static readonly TimeSpan RetryFailedAfter = TimeSpan.FromMinutes(10);
     private readonly ConcurrentDictionary<string, int> _progress = new(); // videoId → pulls since last rescore
 
     public void Enqueue(string username, string? waitingVideoId = null)
     {
-        if (_failed.ContainsKey(username)) return;
+        if (HasFailed(username)) return;
         if (waitingVideoId is not null)
             _waiting.GetOrAdd(username, _ => new()).TryAdd(waitingVideoId, 0);
         if (_queued.TryAdd(username, 0))
@@ -30,17 +33,29 @@ public sealed class ProfileQueue(IServiceProvider services, ILogger<ProfileQueue
     }
 
     /// <summary>True if the username is queued or failed (so lookups don't keep re-queuing it).</summary>
-    public bool IsQueued(string username) => _queued.ContainsKey(username) || _failed.ContainsKey(username);
+    public bool IsQueued(string username) => _queued.ContainsKey(username) || HasFailed(username);
+
+    /// <summary>True if pulling this profile failed (e.g. out of searches): it counts as checked, rated unknown.</summary>
+    /// After <see cref="RetryFailedAfter"/> it may be queued again (e.g. once the plan has searches).
+    public bool HasFailed(string username)
+    {
+        if (!_failed.TryGetValue(username, out var retryAt)) return false;
+        if (DateTimeOffset.UtcNow < retryAt) return true;
+        _failed.TryRemove(username, out _);
+        return false;
+    }
 
     public int Count => _queued.Count;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await Task.Yield(); // don't hold up server startup
+        await ResumeUnfinishedAsync(stoppingToken);
         await foreach (var username in _channel.Reader.ReadAllAsync(stoppingToken))
         {
-            var ok = await PullAsync(username, stoppingToken);
+            await PullAsync(username, stoppingToken);
             _queued.TryRemove(username, out _);
-            if (!ok) continue; // waiting videos stay "updating"; nothing is rescored from a failed pull
+            // A failed pull counts as checked (rated unknown), so videos waiting on it still finish.
 
             if (!_waiting.TryRemove(username, out var videoIds)) continue;
             foreach (var videoId in videoIds.Keys)
@@ -51,6 +66,32 @@ public sealed class ProfileQueue(IServiceProvider services, ILogger<ProfileQueue
                 if (!stillWaiting) _progress.TryRemove(videoId, out _);
                 await RescoreAsync(videoId, stoppingToken);
             }
+        }
+    }
+
+    /// <summary>
+    /// The queue lives in memory, so a restart forgets it. Rescoring every video still marked "updating"
+    /// re-queues its unchecked commenters, so reports started before the restart finish without anyone polling.
+    /// </summary>
+    private async Task ResumeUnfinishedAsync(CancellationToken ct)
+    {
+        try
+        {
+            var store = services.GetRequiredService<IDocumentStore>();
+            var videos = services.GetRequiredService<VideoService>();
+            var resumed = 0;
+            await foreach (var videoId in store.ListKeysAsync(Collections.Videos, ct))
+            {
+                var video = await store.GetAsync<VideoDoc>(Collections.Videos, videoId, ct);
+                if (video?.Score is not { Status: ScoreStatus.Updating }) continue;
+                await videos.RecomputeAsync(videoId, ct);
+                resumed++;
+            }
+            if (resumed > 0) log.LogInformation("Resumed {Count} unfinished video score(s) after a restart.", resumed);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogError(ex, "Resuming unfinished video scores failed.");
         }
     }
 
@@ -69,7 +110,7 @@ public sealed class ProfileQueue(IServiceProvider services, ILogger<ProfileQueue
         {
             log.LogError(ex, "Profile pull failed for {Username}.", username);
         }
-        _failed.TryAdd(username, 0);
+        _failed[username] = DateTimeOffset.UtcNow + RetryFailedAfter;
         return false;
     }
 

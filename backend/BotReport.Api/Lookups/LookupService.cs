@@ -34,6 +34,9 @@ public sealed class VideoResult
     public string Link { get; set; } = "";
     public ScoreStatus Status { get; set; }
     public int PendingCommenters { get; set; }
+    /// <summary>Progress for the app: sampled commenters, and how many have been checked so far.</summary>
+    public int CommentersTotal { get; set; }
+    public int CommentersChecked { get; set; }
     public Rating Rating { get; set; }
     public double? BotShare { get; set; }
     public int CommentersScored { get; set; }
@@ -57,6 +60,9 @@ public sealed class AudienceReportStatus
     public int VideosTotal { get; set; }
     public int VideosComplete { get; set; }
     public int PendingCommenters { get; set; }
+    /// <summary>Progress for the app, across all the report's videos (e.g. 10 videos × 20 = 200).</summary>
+    public int CommentersTotal { get; set; }
+    public int CommentersChecked { get; set; }
     /// <summary>Set once complete.</summary>
     public ReportResponse? Report { get; set; }
 }
@@ -82,7 +88,10 @@ public sealed class LookupService(
 
         account = await accounts.RecomputeAsync(username, ct: ct); // free: picks up new evidence and weights
         var report = await reports.CreateAsync(account, ct);
-        return LookupResult<ReportResponse>.Ok(reports.ToResponse(report, CanRequestAudience(account)));
+        var response = reports.ToResponse(report, CanRequestAudience(account));
+        response.AudienceReportInProgress = account.AudienceReportRequest is { ReportId: null }
+            && (await AudienceReportStatusAsync(username, ct))?.Status == ScoreStatus.Updating;
+        return LookupResult<ReportResponse>.Ok(response);
     }
 
     private static bool CanRequestAudience(AccountDoc account) => account.Profile is { IsPrivate: false };
@@ -113,7 +122,8 @@ public sealed class LookupService(
         foreach (var videoId in chosen)
         {
             var existing = await store.GetAsync<VideoDoc>(Collections.Videos, videoId, ct);
-            var recentlyScored = existing?.Score is { Status: ScoreStatus.Complete } s && now - s.ComputedAt < TimeSpan.FromHours(o.CommentsFreshHours);
+            var recentlyScored = existing?.Score is { Status: ScoreStatus.Complete, CommentersSkipped: 0 } s
+                && now - s.ComputedAt < TimeSpan.FromHours(o.CommentsFreshHours);
             if (!recentlyScored)
             {
                 var withComments = await videos.EnsureCommentsAsync(videoId, username, Lane.User, ct);
@@ -143,6 +153,9 @@ public sealed class LookupService(
         {
             var video = await store.GetAsync<VideoDoc>(Collections.Videos, videoId, ct);
             if (video?.Score is null) continue;
+            var (total, done) = await videos.CommenterProgressAsync(video, ct);
+            status.CommentersTotal += total;
+            status.CommentersChecked += done;
             if (video.Score.Status == ScoreStatus.Complete) status.VideosComplete++;
             else status.PendingCommenters += video.Score.PendingCommenters;
         }
@@ -209,7 +222,7 @@ public sealed class LookupService(
         video = video.ScoredCommenters.Count < wanted || video.Score is null
             ? await videos.ScoreAsync(videoId, o.VideoCommenterLimit, ct)
             : await videos.RecomputeAsync(videoId, ct);
-        return LookupResult<VideoResult>.Ok(VideoResult.From(video, matchedBy));
+        return LookupResult<VideoResult>.Ok(await WithProgressAsync(VideoResult.From(video, matchedBy), video, ct));
     }
 
     /// <summary>Current state of a video's score (the app polls this while it's "updating").</summary>
@@ -219,7 +232,13 @@ public sealed class LookupService(
         if (video?.Score is null) return null;
         if (video.Score.Status == ScoreStatus.Updating)
             video = await videos.RecomputeAsync(videoId, ct); // free; also re-queues anything lost on restart
-        return VideoResult.From(video, null);
+        return await WithProgressAsync(VideoResult.From(video, null), video, ct);
+    }
+
+    private async Task<VideoResult> WithProgressAsync(VideoResult result, VideoDoc video, CancellationToken ct)
+    {
+        (result.CommentersTotal, result.CommentersChecked) = await videos.CommenterProgressAsync(video, ct);
+        return result;
     }
 
     private async Task<LookupResult<(string VideoId, string Owner, string MatchedBy)>> ResolveVideoAsync(VideoLookupRequest r, CancellationToken ct)

@@ -43,6 +43,8 @@ export interface Report {
   audience: AudienceScore | null;
   videos: ReportVideoRow[];
   canRequestAudienceReport: boolean;
+  /** Started earlier (maybe before the app was closed) and still running: show its progress. */
+  audienceReportInProgress: boolean;
 }
 
 export interface AudienceReportStatus {
@@ -50,6 +52,8 @@ export interface AudienceReportStatus {
   videosTotal: number;
   videosComplete: number;
   pendingCommenters: number;
+  commentersTotal: number;
+  commentersChecked: number;
   report: Report | null;
 }
 
@@ -59,6 +63,8 @@ export interface VideoResult {
   link: string;
   status: 'complete' | 'updating';
   pendingCommenters: number;
+  commentersTotal: number;
+  commentersChecked: number;
   rating: Rating;
   botShare: number | null;
   commentersScored: number;

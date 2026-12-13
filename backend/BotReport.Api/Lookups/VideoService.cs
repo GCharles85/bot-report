@@ -117,6 +117,24 @@ public sealed class VideoService(
         finally { gate.Release(); }
     }
 
+    /// <summary>
+    /// How many of the video's sampled commenters have been checked so far (profile pulled, not on
+    /// TikTok, or given up on). Read live, so the app's progress bar moves with every pull.
+    /// </summary>
+    public async Task<(int Total, int Checked)> CommenterProgressAsync(VideoDoc video, CancellationToken ct = default)
+    {
+        var total = video.ScoredCommenters.Count;
+        if (video.Score is { Status: ScoreStatus.Complete }) return (total, total);
+        var done = 0;
+        foreach (var username in video.ScoredCommenters)
+        {
+            if (queue.HasFailed(username)) { done++; continue; }
+            var account = await store.GetAsync<AccountDoc>(Collections.Accounts, username, ct);
+            if (account is not null && account.ProfileStatus != ProfileStatus.Missing) done++;
+        }
+        return (total, done);
+    }
+
     private async Task<VideoDoc> RecomputeLockedAsync(string videoId, CancellationToken ct)
     {
         var o = scoring.CurrentValue;
@@ -126,9 +144,11 @@ public sealed class VideoService(
 
         var ratings = new List<Rating>();
         var pending = 0;
+        var skipped = 0;
         foreach (var username in video.ScoredCommenters)
         {
             var account = await store.GetAsync<AccountDoc>(Collections.Accounts, username, ct);
+            if (queue.HasFailed(username)) { skipped++; ratings.Add(Rating.Unknown); continue; } // couldn't pull: skip for now
             if (account is null || account.ProfileStatus == ProfileStatus.Missing)
             {
                 pending++;
@@ -141,6 +161,7 @@ public sealed class VideoService(
         }
 
         var videoScore = VideoScorer.Compute(ratings, pending, o, now);
+        videoScore.CommentersSkipped = skipped;
 
         // Write the verdict onto commenters and the owner BEFORE storing "complete", so that once a
         // client sees "complete", every association and the audience score are already up to date.

@@ -149,7 +149,9 @@ Response `200` = the report:
 `audience` is `{ rating, botShare, videosScored }` once ≥ 3 of the account's videos are scored. `videos` lists every already-scored video of the account. A private account still gets an account score, but `canRequestAudienceReport` is `false`.
 
 ### `POST /api/accounts/{username}/audience-report`
-Scores **10 videos: the 7 most popular (`sort_by=popular`) plus the 3 most recent (`sort_by=latest`)** not already among them. Popular videos have the most comments to look at; recent ones show who's commenting *now*. Videos scored in the last 24 h are reused. Returns `{ status, videosTotal, videosComplete, pendingCommenters, report }`: `202` with `status: "updating"` while sampled commenters are still being pulled, `200` with `report` (same shape as above) once every video is complete. `409 privateAccount` for private accounts.
+Scores **10 videos: the 7 most popular (`sort_by=popular`) plus the 3 most recent (`sort_by=latest`)** not already among them. Popular videos have the most comments to look at; recent ones show who's commenting *now*. Videos scored in the last 24 h are reused. Returns `{ status, videosTotal, videosComplete, pendingCommenters, commentersTotal, commentersChecked, report }`: `202` with `status: "updating"` while sampled commenters are still being pulled, `200` with `report` (same shape as above) once every video is complete. `409 privateAccount` for private accounts. `commentersChecked` of `commentersTotal` (about 200 for 10 videos × 20) drives the app's progress bar; a commenter counts as checked once their profile is pulled, turns out not to exist, or can't be pulled (out of searches or an error: rated unknown, so the report still finishes).
+
+Started work doesn't depend on the app staying open: the audience-report start and the video lookup run to the end even if the app disconnects mid-request, commenter checks run in the server's background queue, and after a server restart every video still "updating" is rescored, which re-queues its unchecked commenters. The account lookup returns `audienceReportInProgress: true` while a started report is still running, so a reopened app goes straight back to the progress bar.
 
 ### `GET /api/accounts/{username}/audience-report`
 Polls the request above (same body). The report is created once, when the last video completes; later polls return the same report. Cost: [02](02-data-sources-and-rate-limits.md#user-lookups-and-what-they-cost).
@@ -165,7 +167,7 @@ Polls the request above (same body). The report is created once, when the last v
 
 Response `200`:
 ```json
-{ "videoId": "7301234567890123456", "status": "updating", "pendingCommenters": 31,
+{ "videoId": "7301234567890123456", "status": "updating", "pendingCommenters": 31, "commentersTotal": 50, "commentersChecked": 19,
   "rating": "yellow", "botShare": 0.18, "commentersScored": 14, "matchedBy": "link" }
 ```
 - **When the score is still updating:** the app polls `GET /api/videos/{videoId}` every ~15 s until `status` is `complete`.

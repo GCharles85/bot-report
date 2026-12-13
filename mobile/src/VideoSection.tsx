@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { ApiError, lookupVideoByFile, lookupVideoByLink, videoStatus, type VideoResult } from './api';
 import { pickFile as pickDocument } from './pickFile';
-import { Button, ErrorText, Hint, Input, RatingBadge, Section, percent, styles, usePolling } from './ui';
+import { Button, ErrorText, Hint, Input, Progress, RatingBadge, Section, percent, styles, usePolling } from './ui';
 
 type Picked = { uri: string; name: string };
 
@@ -80,10 +80,7 @@ export function VideoSection() {
             @{result.owner} · video …{result.videoId.slice(-8)}
           </Text>
           {result.status === 'updating' ? (
-            <View style={styles.row}>
-              <ActivityIndicator />
-              <Hint>Analyzing…</Hint>
-            </View>
+            <Progress label="Analyzing" checked={result.commentersChecked} total={result.commentersTotal} />
           ) : (
             <>
               <RatingBadge label="Video" rating={result.rating} />

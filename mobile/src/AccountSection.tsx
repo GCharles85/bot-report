@@ -1,14 +1,15 @@
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { audienceReportStatus, lookupAccount, startAudienceReport, type Report } from './api';
+import { Text, View } from 'react-native';
+import { audienceReportStatus, lookupAccount, startAudienceReport, type AudienceReportStatus, type Report } from './api';
 import { downloadCsv, shareCsv } from './csv';
-import { Button, ErrorText, Hint, Input, RatingBadge, Reasons, Section, percent, styles, usePolling } from './ui';
+import { Button, ErrorText, Hint, Input, Progress, RatingBadge, Reasons, Section, percent, styles, usePolling } from './ui';
 
 export function AccountSection() {
   const [username, setUsername] = useState('');
   const [report, setReport] = useState<Report | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [progress, setProgress] = useState<AudienceReportStatus | null>(null);
   const [busy, setBusy] = useState<'lookup' | 'audience' | 'csv' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -29,8 +30,12 @@ export function AccountSection() {
     run('lookup', async () => {
       setReport(null);
       setAnalyzing(false);
+      setProgress(null);
       setCopied(false);
-      setReport(await lookupAccount(username));
+      const found = await lookupAccount(username);
+      setReport(found);
+      // A report started earlier keeps running on the server even if the app was closed: pick it back up.
+      if (found.audienceReportInProgress) setAnalyzing(true);
     });
 
   const requestAudience = () =>
@@ -38,13 +43,17 @@ export function AccountSection() {
       if (!report) return;
       const status = await startAudienceReport(report.username);
       if (status.status === 'complete' && status.report) setReport(status.report);
-      else setAnalyzing(true);
+      else {
+        setProgress(status);
+        setAnalyzing(true);
+      }
     });
 
   // While the audience is being analyzed, poll quietly until the report is ready.
   usePolling(analyzing, 3000, async () => {
     if (!report) return true;
     const status = await audienceReportStatus(report.username);
+    setProgress(status);
     if (status.status === 'complete' && status.report) {
       setReport(status.report);
       setAnalyzing(false);
@@ -85,10 +94,8 @@ export function AccountSection() {
           )}
 
           {analyzing ? (
-            <View style={styles.row}>
-              <ActivityIndicator />
-              <Hint>Analyzing audience…</Hint>
-            </View>
+            <Progress label="Analyzing audience"
+              checked={progress?.commentersChecked ?? 0} total={progress?.commentersTotal ?? 0} />
           ) : report.audience?.botShare != null ? (
             <>
               <RatingBadge label="Audience" rating={report.audience.rating} />

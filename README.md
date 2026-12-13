@@ -50,6 +50,19 @@ npx expo start           # scan the QR code with Expo Go (same Wi-Fi)
 ```
 Set `Reports:PublicBaseUrl` in `backend/BotReport.Api/appsettings.Development.json` to `http://<your-LAN-IP>:5080` so report links open from a phone. Allow port 5080 through the Windows firewall.
 
+**Live mode (real SearchApi data):**
+```powershell
+cd backend/BotReport.Api
+dotnet user-secrets set "SearchApi:ApiKey" "<your key>"            # once; stored outside the repo
+cd ..
+dotnet run --project BotReport.Api -- probe --SearchApi:Mode=Live   # ~5 credits: checks every engine, then exits
+dotnet run --project BotReport.Api -- --SearchApi:Mode=Live         # run the API against real data
+```
+Live mode keeps its data in `data/docstore-live/` and records raw responses in `data/searchapi-recorded/` (both git-ignored). In Development, a test cap stops it after 300 calls a month; `GET /api/dev/budget` shows the count.
+
+- **Cheaper test reports:** `--SearchApi:TestCommenterSample=5` checks 5 commenters per video instead of 20 (audience) / 50 (video lookup), so an audience report costs about 60 searches instead of about 210. A video then needs 60% of its sample rated (3 of 5) instead of 10 commenters. Ratings are rougher. Leave it unset for real results.
+- **Log file:** in Development the API also writes its log to `data/logs/api-YYYYMMDD.log` (git-ignored), so it can be read after the fact.
+
 **Things to try (all fictional mock accounts):**
 - Account: `demo_green_creator`, `demo_yellow_creator`, `demo_red_creator`, `demo_private_creator` (no audience report), `demo_nobody` (404). Then tap **Get audience report** and watch it fill in.
 - Video links: `https://vm.tiktok.com/ZMdemoRed1/`, `https://vm.tiktok.com/ZMdemoGreen1/`, `https://vm.tiktok.com/ZMdemoYellow1/`.

@@ -56,6 +56,28 @@ export function Reasons({ reasons }: { reasons: string[] }) {
   );
 }
 
+/** "Checked n of N commenters" with a bar; a spinner until the total is known. */
+export function Progress({ checked, total, label }: { checked: number; total: number; label: string }) {
+  if (total <= 0) {
+    return (
+      <View style={styles.row}>
+        <ActivityIndicator />
+        <Hint>{label}…</Hint>
+      </View>
+    );
+  }
+  const share = Math.min(1, checked / total);
+  return (
+    <View style={{ gap: 4 }} accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: total, now: checked }}>
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, { width: `${share * 100}%` }]} />
+      </View>
+      <Hint>{label}: checked {checked} of {total} commenters</Hint>
+    </View>
+  );
+}
+
 export const percent = (share: number | null | undefined) => (share == null ? '–' : `${Math.round(share * 100)}%`);
 
 /** Calls `tick` every `ms` while `active`; stops when it returns true or the component unmounts. */
@@ -98,4 +120,6 @@ export const styles = StyleSheet.create({
   grow: { flex: 1 },
   link: { color: '#0969da', fontWeight: '600', paddingVertical: 2 },
   reason: { fontSize: 13, marginLeft: 8, marginTop: 2 },
+  progressTrack: { height: 8, borderRadius: 4, backgroundColor: '#eaeef2', overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 4, backgroundColor: '#0969da' },
 });

@@ -23,6 +23,23 @@ public sealed class Budget(IDocumentStore store, IOptionsMonitor<BudgetOptions> 
     {
         var doc = Current(await store.GetAsync<BudgetDoc>(Collections.System, Key, ct));
         if (!HasRoom(doc, lane, options.CurrentValue)) throw new BudgetExhaustedException(lane);
+        // Out of searches: the background queue waits, but a person's lookup always tries (a refused
+        // call costs nothing), so an upgraded plan works straight away.
+        if (lane == Lane.Background && doc.PlanExhaustedUntil > time.GetUtcNow()) throw new BudgetExhaustedException(lane);
+    }
+
+    /// <summary>
+    /// SearchApi said the plan has no searches left: the background queue stops calling for an hour.
+    /// Any successful call (e.g. a lookup after the plan is upgraded) lifts the pause.
+    /// </summary>
+    public async Task MarkPlanExhaustedAsync(CancellationToken ct = default)
+    {
+        await store.UpdateAsync<BudgetDoc>(Collections.System, Key, existing =>
+        {
+            var doc = Current(existing);
+            doc.PlanExhaustedUntil = time.GetUtcNow().AddHours(1);
+            return doc;
+        }, ct);
     }
 
     public async Task RecordAsync(Lane lane, CancellationToken ct = default)
@@ -31,6 +48,7 @@ public sealed class Budget(IDocumentStore store, IOptionsMonitor<BudgetOptions> 
         {
             var doc = Current(existing);
             if (lane == Lane.User) doc.UserCalls++; else doc.BackgroundCalls++;
+            doc.PlanExhaustedUntil = null; // a call worked, so the plan has searches again
             return doc;
         }, ct);
     }

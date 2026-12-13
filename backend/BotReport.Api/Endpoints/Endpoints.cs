@@ -26,10 +26,12 @@ public static class Endpoints
             return ToHttp(await lookups.LookupAccountAsync(username, ct));
         });
 
-        api.MapPost("/accounts/{username}/audience-report", async (string username, LookupService lookups, CancellationToken ct) =>
+        // Started work keeps going if the app is closed mid-request (the request's token would cancel it):
+        // only stopping the server cancels it. Commenter checks then finish in the background queue.
+        api.MapPost("/accounts/{username}/audience-report", async (string username, LookupService lookups, IHostApplicationLifetime lifetime) =>
         {
             if (!Usernames.TryNormalize(username, out var u)) return InvalidUsername();
-            var result = await lookups.StartAudienceReportAsync(u, ct);
+            var result = await lookups.StartAudienceReportAsync(u, lifetime.ApplicationStopping);
             if (result.Error is not null) return ToHttp(result);
             return result.Value!.Status == ScoreStatus.Complete ? Results.Ok(result.Value) : Results.Accepted(null, result.Value);
         });
@@ -43,7 +45,7 @@ public static class Endpoints
         });
 
         // ---- videos
-        api.MapPost("/videos/lookup", async (HttpRequest request, LookupService lookups, CancellationToken ct) =>
+        api.MapPost("/videos/lookup", async (HttpRequest request, LookupService lookups, IHostApplicationLifetime lifetime, CancellationToken ct) =>
         {
             if (!request.HasFormContentType) return Error(400, "formRequired", "Send the lookup as multipart/form-data.");
             var form = await request.ReadFormAsync(ct);
@@ -68,7 +70,7 @@ public static class Endpoints
                 Username = form["username"].ToString(),
                 Comments = form["comments"].Select(c => c ?? "").Where(c => c.Length is > 0 and <= 2_200).Take(3).ToList(),
             };
-            return ToHttp(await lookups.LookupVideoAsync(lookup, ct));
+            return ToHttp(await lookups.LookupVideoAsync(lookup, lifetime.ApplicationStopping));
         }).DisableAntiforgery().WithMetadata(new RequestSizeLimitAttribute(MaxVideoUploadBytes))
           .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = MaxVideoUploadBytes });
 
@@ -111,8 +113,16 @@ public static class Endpoints
         {
             api.MapPost("/dev/recompute", async (DailyRecompute recompute, CancellationToken ct) =>
                 Results.Ok(new { accountsRecomputed = await recompute.RunAsync(ct) }));
-            api.MapGet("/dev/budget", async (Budget budget, ProfileQueue queue, CancellationToken ct) =>
-                Results.Ok(new { budget = await budget.GetAsync(ct), profileQueue = queue.Count }));
+            api.MapGet("/dev/budget", async (Budget budget, ProfileQueue queue,
+                Microsoft.Extensions.Options.IOptions<SearchApiOptions> searchApi,
+                Microsoft.Extensions.Options.IOptionsMonitor<BudgetOptions> limits, CancellationToken ct) =>
+                Results.Ok(new
+                {
+                    mode = searchApi.Value.Mode.ToString().ToLowerInvariant(),
+                    budget = await budget.GetAsync(ct),
+                    hardStop = limits.CurrentValue.HardStop,
+                    profileQueue = queue.Count,
+                }));
         }
     }
 

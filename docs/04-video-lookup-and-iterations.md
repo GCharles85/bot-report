@@ -76,8 +76,16 @@ Goal: every flow works end to end on dummy data. Scores are actually computed, a
 - [ ] Every flow works in Expo Go on a real iPhone and Android phone.
 - [ ] `dotnet test` passes.
 
+### Iteration 1.5: live SearchApi connection (started 2026-12-13)
+- `HttpSearchApiClient` behind a `Mock`/`Live` switch: Bearer auth, retries, concurrency limit, budget lanes, not-found handling ([02](02-data-sources-and-rate-limits.md#live-client-httpsearchapiclient-built-2026-12-13)).
+- Live data in its own doc store; raw responses recorded in Development; a 300-credit test cap.
+- Progress bars (commenters checked of total), work that finishes when the app is closed or the server restarts, an optional smaller commenter sample for cheaper tests, and a dev log file.
+- "Out of searches" 429s stop lookups instead of being retried (first live test, 2026-12-13: the trial plan's 100 searches ran out mid-report).
+- A probe command to check every engine's real response shape before relying on it. Use it to measure `tiktok_profile_videos` page size and spot-check `created_at`.
+- Manual integration testing on the phone against real accounts (about 100 credits).
+
 ### Iteration 2: real data, background service, disputes
-- `HttpSearchApiClient`: pacing by what's left, two budget lanes, limiter, retries, circuit breaker ([02](02-data-sources-and-rate-limits.md#pricing-limits-and-our-budget)). Use the first real calls to measure `tiktok_profile_videos` page size and spot-check `created_at`.
+- Background-volume controls on `HttpSearchApiClient`: pacing by what's left, hourly limiter, circuit breaker ([02](02-data-sources-and-rate-limits.md#pricing-limits-and-our-budget)).
 - **Background service:** seeds → pull → rank → discover (popular video → comments) → daily recompute, plus stale-and-needed re-pulls.
 - Local open-source toxicity model via ONNX Runtime, replacing the lexicon.
 - Perceptual hashing for file lookups.

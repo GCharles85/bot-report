@@ -31,7 +31,8 @@ public sealed class ApiHost : IDisposable
     public string SampleUploads => Path.Combine(_root, "sample-uploads");
     public HttpClient Client { get; }
 
-    public ApiHost()
+    /// <param name="settings">Extra configuration, e.g. ("Budget:BackgroundGuard", "0").</param>
+    public ApiHost(params (string Key, string Value)[] settings)
     {
         Generator.Generate(Path.Combine(_root, "searchapi-mock"), DateOnly.FromDateTime(Now.UtcDateTime));
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
@@ -41,6 +42,8 @@ public sealed class ApiHost : IDisposable
             b.UseSetting("MockSearchApi:Root", Path.Combine(_root, "searchapi-mock"));
             b.UseSetting("MockSearchApi:LatencyMs", "0");
             b.UseSetting("Reports:PublicBaseUrl", "http://test.local");
+            b.UseSetting("Logging:File:Path", ""); // tests don't write the dev log file
+            foreach (var (key, value) in settings) b.UseSetting(key, value);
             b.ConfigureServices(s => s.Replace(ServiceDescriptor.Singleton<TimeProvider>(new FixedTime(Now))));
         });
         Client = _factory.CreateClient();
@@ -180,8 +183,13 @@ public class AudienceReportApiTests
         var start = await host.Client.PostAsync($"/api/accounts/{page}/audience-report", null);
         Assert.Contains(start.StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.Accepted });
 
+        var started = await host.Json(start);
+        Assert.InRange(started["commentersChecked"]!.GetValue<int>(), 0, started["commentersTotal"]!.GetValue<int>());
+
         var status = await host.WaitForAudienceReportAsync(page);
         Assert.Equal(10, status["videosTotal"]!.GetValue<int>());
+        Assert.True(status["commentersTotal"]!.GetValue<int>() > 0);
+        Assert.Equal(status["commentersTotal"]!.GetValue<int>(), status["commentersChecked"]!.GetValue<int>());
         var report = status["report"]!;
         Assert.Equal(expected, report["audience"]!["rating"]!.GetValue<string>());
         Assert.Equal(10, report["videos"]!.AsArray().Count);
@@ -199,9 +207,33 @@ public class VideoLookupApiTests
         using var host = new ApiHost();
         var first = await host.LookupVideoAsync(ApiHost.LinkForm("https://www.tiktok.com/@demo_red_creator/video/7993000000001000003"));
         Assert.Equal("link", first["matchedBy"]!.GetValue<string>());
+        Assert.InRange(first["commentersChecked"]!.GetValue<int>(), 0, first["commentersTotal"]!.GetValue<int>());
         var done = await host.WaitForVideoAsync("7993000000001000003");
         Assert.Equal("red", done["rating"]!.GetValue<string>());
         Assert.Equal(0, done["pendingCommenters"]!.GetValue<int>());
+        Assert.True(done["commentersTotal"]!.GetValue<int>() > 0);
+        Assert.Equal(done["commentersTotal"]!.GetValue<int>(), done["commentersChecked"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task TestCommenterSample_ChecksFewerCommenters_AndStillRates()
+    {
+        using var host = new ApiHost(("SearchApi:TestCommenterSample", "5"));
+        await host.LookupVideoAsync(ApiHost.LinkForm("https://www.tiktok.com/@demo_red_creator/video/7993000000001000003"));
+        var done = await host.WaitForVideoAsync("7993000000001000003");
+        Assert.Equal(5, done["commentersTotal"]!.GetValue<int>());
+        Assert.NotEqual("unknown", done["rating"]!.GetValue<string>()); // the minimum drops with the sample
+    }
+
+    [Fact]
+    public async Task CommentersWeCantPull_CountAsChecked_SoTheVideoStillFinishes()
+    {
+        // No background budget: every commenter's profile pull fails (as when SearchApi runs out of searches).
+        using var host = new ApiHost(("Budget:BackgroundGuard", "0"), ("Budget:UserBudget", "1000"));
+        await host.LookupVideoAsync(ApiHost.LinkForm("https://www.tiktok.com/@demo_red_creator/video/7993000000001000003"));
+        var done = await host.WaitForVideoAsync("7993000000001000003");
+        Assert.Equal("unknown", done["rating"]!.GetValue<string>()); // nobody could be rated
+        Assert.Equal(done["commentersTotal"]!.GetValue<int>(), done["commentersChecked"]!.GetValue<int>());
     }
 
     [Fact]
