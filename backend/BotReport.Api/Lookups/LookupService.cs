@@ -94,10 +94,18 @@ public sealed class LookupService(
         var response = reports.ToResponse(report, CanRequestAudience(account));
         response.AudienceReportInProgress = account.AudienceReportRequest is { ReportId: null }
             && (await AudienceReportStatusAsync(username, ct))?.Status == ScoreStatus.Updating;
+        if (account.AudienceReportRequest is { ReportId: not null } finished)
+            response.AudienceShortfall = Shortfall(account, finished);
         return LookupResult<ReportResponse>.Ok(response);
     }
 
     private static bool CanRequestAudience(AccountDoc account) => account.Profile is { IsPrivate: false };
+
+    /// <summary>Null if the account has an audience rating; else what the finished report fell short by.</summary>
+    private AudienceShortfall? Shortfall(AccountDoc account, AudienceReportRequest request) =>
+        account.Audience is { BotShare: not null }
+            ? null
+            : new AudienceShortfall(request.VideoIds.Count, account.Audience?.VideosScored ?? 0, scoring.CurrentValue.MinVideosForAudience);
 
     // ------------------------------------------------------------------ audience report
 
@@ -113,28 +121,39 @@ public sealed class LookupService(
 
         var popular = await VideoListAsync(username, VideoSort.Popular, ct);
         var latest = await VideoListAsync(username, VideoSort.Latest, ct);
-        var chosen = popular.Take(o.AudiencePopularCount).ToList();
-        chosen.AddRange(latest.Where(id => !chosen.Contains(id)).Take(o.AudienceRecentCount));
-        var target = o.AudiencePopularCount + o.AudienceRecentCount;
-        chosen.AddRange(popular.Where(id => !chosen.Contains(id)).Take(target - chosen.Count)); // top up if few recent
-        if (chosen.Count == 0)
+        if (popular.VideoIds.Count + latest.VideoIds.Count == 0)
             return LookupResult<AudienceReportStatus>.Fail(404, "noVideos", $"@{username} has no public videos to analyze.");
+
+        // A video the list says has fewer comments than a video needs to be rated can only come out
+        // "unknown": skip it (saves a comments search) and take the account's next video instead.
+        var counts = latest.CommentCounts.Concat(popular.CommentCounts).GroupBy(kv => kv.Key).ToDictionary(g => g.Key, g => g.Last().Value);
+        bool Usable(string id) => !counts.TryGetValue(id, out var n) || n >= o.MinScoredCommenters;
+
+        // Preferred: 7 popular + 3 recent; then any other video of the account, popular first.
+        var preferred = popular.VideoIds.Where(Usable).Take(o.AudiencePopularCount).ToList();
+        preferred.AddRange(latest.VideoIds.Where(id => Usable(id) && !preferred.Contains(id)).Take(o.AudienceRecentCount));
+        var candidates = preferred.Concat(popular.VideoIds).Concat(latest.VideoIds).Distinct().Where(Usable).ToList();
+        var target = o.AudiencePopularCount + o.AudienceRecentCount;
 
         var now = time.GetUtcNow();
         var scoredIds = new List<string>();
-        foreach (var videoId in chosen)
+        foreach (var videoId in candidates)
         {
+            if (scoredIds.Count == target) break;
             var existing = await store.GetAsync<VideoDoc>(Collections.Videos, videoId, ct);
             var recentlyScored = existing?.Score is { Status: ScoreStatus.Complete, CommentersSkipped: 0 } s
                 && now - s.ComputedAt < TimeSpan.FromHours(o.CommentsFreshHours);
             if (!recentlyScored)
             {
                 var withComments = await videos.EnsureCommentsAsync(videoId, username, Lane.User, ct);
-                if (withComments is null) continue;
+                if (withComments is null) continue; // no comments on TikTok after all: try the next video
                 await videos.ScoreAsync(videoId, o.AudienceSamplePerVideo, ct);
             }
             scoredIds.Add(videoId);
         }
+        if (scoredIds.Count == 0)
+            return LookupResult<AudienceReportStatus>.Fail(422, "notEnoughComments",
+                $"@{username}'s videos don't have enough comments to analyze the audience yet.");
 
         await store.UpdateAsync<AccountDoc>(Collections.Accounts, username, doc =>
         {
@@ -183,35 +202,36 @@ public sealed class LookupService(
             }, ct);
         }
         status.Report = reports.ToResponse(report, CanRequestAudience(account));
+        status.Report.AudienceShortfall = Shortfall(account, request);
         return status;
     }
 
     /// <summary>The account's popular or latest video ids: stored if fresh, else 1 call (user lane).</summary>
-    private async Task<List<string>> VideoListAsync(string username, VideoSort sort, CancellationToken ct)
+    private async Task<VideoList> VideoListAsync(string username, VideoSort sort, CancellationToken ct)
     {
         var o = scoring.CurrentValue;
         var now = time.GetUtcNow();
         var account = await store.GetAsync<AccountDoc>(Collections.Accounts, username, ct);
         var cached = sort == VideoSort.Popular ? account?.PopularVideos : account?.LatestVideos;
         if (cached is not null && now - cached.FetchedAt < TimeSpan.FromHours(o.VideoListFreshHours))
-            return cached.VideoIds;
+            return cached;
 
         var response = await searchApi.GetProfileVideosAsync(username, sort, Lane.User, ct);
-        var ids = new List<string>();
+        var list = new VideoList { FetchedAt = now };
         foreach (var v in response?.Videos.DistinctBy(v => v.Id) ?? [])
         {
             if (string.IsNullOrEmpty(v.Id) || !v.Id.All(char.IsAsciiDigit)) continue;
             await videos.UpsertMetadataAsync(v, username, ct);
-            ids.Add(v.Id);
+            list.VideoIds.Add(v.Id);
+            if (v.Comments is { } n) list.CommentCounts[v.Id] = n;
         }
-        var list = new VideoList { VideoIds = ids, FetchedAt = now };
         await store.UpdateAsync<AccountDoc>(Collections.Accounts, username, doc =>
         {
             doc ??= new AccountDoc { Username = username };
             if (sort == VideoSort.Popular) doc.PopularVideos = list; else doc.LatestVideos = list;
             return doc;
         }, ct);
-        return ids;
+        return list;
     }
 
     // ------------------------------------------------------------------ video lookup
@@ -313,8 +333,8 @@ public sealed class LookupService(
         if (!Usernames.TryNormalize(r.Username, out var username))
             return LookupResult<(string, string, string)>.Fail(400, "usernameRequired", "Enter the username of the account that posted the video.", "link");
 
-        var candidates = (await VideoListAsync(username, VideoSort.Popular, ct))
-            .Union(await VideoListAsync(username, VideoSort.Latest, ct)).ToList();
+        var candidates = (await VideoListAsync(username, VideoSort.Popular, ct)).VideoIds
+            .Union((await VideoListAsync(username, VideoSort.Latest, ct)).VideoIds).ToList();
         if (candidates.Count == 0)
             return LookupResult<(string, string, string)>.Fail(422, "videoNotFound", $"We couldn't find videos for @{username}.", "link");
 

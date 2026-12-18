@@ -27,7 +27,12 @@ public sealed class ReportResponse
     public bool CanRequestAudienceReport { get; set; }
     /// <summary>An audience report was started and is still checking commenters (the app resumes its progress bar).</summary>
     public bool AudienceReportInProgress { get; set; }
+    /// <summary>Set when the latest audience report finished without a rating: too few videos had enough comments.</summary>
+    public AudienceShortfall? AudienceShortfall { get; set; }
 }
+
+/// <summary>Of the videos an audience report checked, how many could be rated, and how many a rating needs.</summary>
+public sealed record AudienceShortfall(int VideosChecked, int VideosRated, int VideosNeeded);
 
 /// <summary>Immutable report snapshots, their CSV and their shareable HTML page.</summary>
 public sealed class ReportService(IDocumentStore store, IOptionsMonitor<ReportOptions> options, TimeProvider time)

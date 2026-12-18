@@ -133,7 +133,7 @@ The 50 accounts in [List of most-followed TikTok accounts](https://en.wikipedia.
 | **Video lookup**, full link | 1 `tiktok_comments` (0 if fetched in the last 24 h) | up to 50 commenter profiles, only for those we don't have, fetched immediately |
 | **Video lookup**, short link | +1 `tiktok_video` | same |
 | **Video lookup**, file + username | 1–2 `tiktok_profile_videos` (+1 comments per candidate when narrowing by comments) | same |
-| **Get audience report** (7 popular + 3 recent videos) | 2 `tiktok_profile_videos` calls (`sort_by=popular` and `sort_by=latest`; 0 if stored and fresh) + up to 10 `tiktok_comments` (videos scored in the last 24 h are reused) | up to 200 commenter profiles (20 sampled per video), only for those we don't have |
+| **Get audience report** (7 popular + 3 recent videos) | 2 `tiktok_profile_videos` calls (`sort_by=popular` and `sort_by=latest`; 0 if stored and fresh) + up to 10 `tiktok_comments` (videos scored in the last 24 h are reused; videos the list says have fewer comments than a video needs to be rated are skipped without a search and replaced by the account's next video, and a video SearchApi returns no comments for is replaced too; if none qualify, 422 `notEnoughComments`) | up to 200 commenter profiles (20 sampled per video), only for those we don't have |
 | **Dispute check** | 1–2 `tiktok_profile` | — |
 
 With 2,000 user-lane credits: ≈ 1,000–2,000 video lookups, or ≈ 150 audience reports, or a mix.

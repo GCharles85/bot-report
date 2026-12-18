@@ -32,7 +32,8 @@ public sealed class SaVideo
     public int? Duration { get; set; }
     public long Views { get; set; }
     public long Likes { get; set; }
-    public long Comments { get; set; }
+    /// <summary>Null if SearchApi left it out (so "unknown" isn't mistaken for "no comments").</summary>
+    public long? Comments { get; set; }
     public string? Thumbnail { get; set; }
 }
 

@@ -109,6 +109,8 @@ public sealed class OwnedVideo
 public sealed class VideoList
 {
     public List<string> VideoIds { get; set; } = [];
+    /// <summary>Comment count per video as the list reported it (only the ones it reported).</summary>
+    public Dictionary<string, long> CommentCounts { get; set; } = [];
     public DateTimeOffset FetchedAt { get; set; }
 }
 

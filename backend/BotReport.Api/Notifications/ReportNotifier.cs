@@ -20,8 +20,11 @@ public sealed class ReportNotifier(IDocumentStore store, LookupService lookups, 
             var messages = new List<PushMessage>();
 
             // 1. Someone checked this video and closed the app.
+            var videoBody = video.Score is { BotShare: null }
+                ? "Your video check is done, but the video doesn't have enough comments to rate."
+                : "Your video check is ready.";
             foreach (var token in await TakeVideoTokensAsync(video.VideoId, ct))
-                messages.Add(new PushMessage(token, Title, "Your video check is ready.",
+                messages.Add(new PushMessage(token, Title, videoBody,
                     new Dictionary<string, string> { ["type"] = "video", ["videoId"] = video.VideoId }));
 
             // 2. This video may have been the last one an audience report was waiting for.
@@ -32,9 +35,12 @@ public sealed class ReportNotifier(IDocumentStore store, LookupService lookups, 
                 if (request is { NotifyTokens.Count: > 0 } && request.VideoIds.Contains(video.VideoId))
                 {
                     var status = await lookups.AudienceReportStatusAsync(video.Owner, ct); // creates the report once complete
+                    var body = status?.Report?.AudienceShortfall is null
+                        ? $"Your audience report for @{video.Owner} is ready."
+                        : $"Your audience report for @{video.Owner} is done, but there weren't enough comments to rate the audience.";
                     if (status?.Status == ScoreStatus.Complete)
                         foreach (var token in await TakeAudienceTokensAsync(video.Owner, ct))
-                            messages.Add(new PushMessage(token, Title, $"Your audience report for @{video.Owner} is ready.",
+                            messages.Add(new PushMessage(token, Title, body,
                                 new Dictionary<string, string> { ["type"] = "audience", ["username"] = video.Owner }));
                 }
             }

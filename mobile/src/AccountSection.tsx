@@ -117,9 +117,13 @@ export function AccountSection({ open }: { open?: { username: string; key: strin
               <Hint>{percent(report.audience.botShare)} suspected bots</Hint>
             </>
           ) : (
-            report.canRequestAudienceReport && (
-              <Button title="Get audience report" onPress={requestAudience} busy={busy === 'audience'} />
-            )
+            <>
+              {report.audienceShortfall && <Hint>Not enough comments to rate this audience</Hint>}
+              {report.canRequestAudienceReport && (
+                <Button title={report.audienceShortfall ? 'Check again' : 'Get audience report'}
+                  onPress={requestAudience} busy={busy === 'audience'} />
+              )}
+            </>
           )}
 
           <View style={styles.row}>

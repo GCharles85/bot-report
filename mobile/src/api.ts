@@ -45,6 +45,14 @@ export interface Report {
   canRequestAudienceReport: boolean;
   /** Started earlier (maybe before the app was closed) and still running: show its progress. */
   audienceReportInProgress: boolean;
+  /** The last audience report finished without a rating: too few videos had enough comments. */
+  audienceShortfall: AudienceShortfall | null;
+}
+
+export interface AudienceShortfall {
+  videosChecked: number;
+  videosRated: number;
+  videosNeeded: number;
 }
 
 export interface AudienceReportStatus {

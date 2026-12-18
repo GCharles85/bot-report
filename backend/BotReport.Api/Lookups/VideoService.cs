@@ -36,7 +36,7 @@ public sealed class VideoService(
             doc.Duration = v.Duration ?? doc.Duration;
             doc.Thumbnail = v.Thumbnail ?? doc.Thumbnail;
             doc.Views = v.Views;
-            doc.CommentCount = v.Comments;
+            doc.CommentCount = v.Comments ?? doc.CommentCount;
             return doc;
         }, ct);
 

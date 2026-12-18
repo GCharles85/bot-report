@@ -76,6 +76,27 @@ public class NotificationTests
     }
 
     [Fact]
+    public async Task VideoCheck_TooFewComments_NotificationSaysSo()
+    {
+        using var host = new ApiHost(("MockSearchApi:LatencyMs", "20"), ("Scoring:MinScoredCommenters", "1000"));
+        await host.LookupVideoAsync(LinkWithToken(Phone));
+
+        var message = Assert.Single(await host.Push.WaitForAsync(1));
+        Assert.Equal("Your video check is done, but the video doesn't have enough comments to rate.", message.Body);
+    }
+
+    [Fact]
+    public async Task AudienceReport_TooFewRatedVideos_NotificationSaysSo()
+    {
+        using var host = new ApiHost(("MockSearchApi:LatencyMs", "20"), ("Scoring:MinVideosForAudience", "11"));
+        await host.Client.PostAsJsonAsync("/api/accounts/demo_red_creator/audience-report", new { pushToken = Phone });
+
+        await host.Push.WaitForAsync(1, timeoutMs: 60_000);
+        var message = Assert.Single(host.Push.Sent, m => m.Data["type"] == "audience");
+        Assert.Equal("Your audience report for @demo_red_creator is done, but there weren't enough comments to rate the audience.", message.Body);
+    }
+
+    [Fact]
     public async Task AudienceReport_AppClosed_NotifiesOnce_WhenTheWholeReportIsReady()
     {
         using var host = SlowHost();

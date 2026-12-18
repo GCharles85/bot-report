@@ -29,6 +29,8 @@ public sealed class ApiHost : IDisposable
 
     public string DocStore => Path.Combine(_root, "docstore");
     public string SampleUploads => Path.Combine(_root, "sample-uploads");
+    /// <summary>The generated SearchApi responses; a test may edit them before its first request.</summary>
+    public string MockRoot => Path.Combine(_root, "searchapi-mock");
     public HttpClient Client { get; }
     /// <summary>Every notification the API "sent". Tests never reach Expo's real push service.</summary>
     public FakePushSender Push { get; } = new();
@@ -203,6 +205,67 @@ public class AudienceReportApiTests
 
         var csv = await (await host.Client.GetAsync($"/api/reports/{report["id"]!.GetValue<string>()}.csv")).Content.ReadAsStringAsync();
         Assert.Equal(11, csv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length); // header + 10 videos
+    }
+
+    [Fact]
+    public async Task VideosWithTooFewComments_AreSkipped_AndReplacedByOthers()
+    {
+        using var host = new ApiHost();
+        // The two most popular videos now say they have 0 and 2 comments (a video needs 10 to be rated).
+        var listFile = Path.Combine(host.MockRoot, "tiktok_profile_videos", "demo_green_creator.popular.json");
+        var list = JsonNode.Parse(File.ReadAllText(listFile))!;
+        var videos = list["videos"]!.AsArray();
+        var skipped = new[] { videos[0]!["id"]!.GetValue<string>(), videos[1]!["id"]!.GetValue<string>() };
+        videos[0]!["comments"] = 0;
+        videos[1]!["comments"] = 2;
+        File.WriteAllText(listFile, list.ToJsonString());
+
+        await host.Client.PostAsync("/api/accounts/demo_green_creator/audience-report", null);
+        var status = await host.WaitForAudienceReportAsync("demo_green_creator");
+
+        Assert.Equal(10, status["videosTotal"]!.GetValue<int>()); // topped up from the account's other videos
+        var reported = status["report"]!["videos"]!.AsArray().Select(v => v!["videoId"]!.GetValue<string>()).ToList();
+        Assert.DoesNotContain(skipped[0], reported);
+        Assert.DoesNotContain(skipped[1], reported);
+        foreach (var id in skipped) // no comments search was spent on them
+        {
+            var doc = JsonSerializer.Deserialize<VideoDoc>(File.ReadAllText(Path.Combine(host.DocStore, "videos", id + ".json")), BotReport.Api.Json.Store)!;
+            Assert.Null(doc.CommentsFetchedAt);
+        }
+    }
+
+    [Fact]
+    public async Task NotEnoughRatedVideos_ReportSaysSo_InsteadOfLookingUnstarted()
+    {
+        using var host = new ApiHost(("Scoring:MinVideosForAudience", "11")); // more than a report checks
+        await host.Client.PostAsync("/api/accounts/demo_green_creator/audience-report", null);
+        var report = (await host.WaitForAudienceReportAsync("demo_green_creator"))["report"]!;
+
+        Assert.Null(report["audience"]);
+        var shortfall = report["audienceShortfall"]!;
+        Assert.Equal(10, shortfall["videosChecked"]!.GetValue<int>());
+        Assert.Equal(11, shortfall["videosNeeded"]!.GetValue<int>());
+
+        // Looking the account up again later still explains it.
+        var lookup = await host.Json(await host.Client.PostAsJsonAsync("/api/accounts/lookup", new { username = "demo_green_creator" }));
+        Assert.Equal(10, lookup["audienceShortfall"]!["videosChecked"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task NoVideoHasEnoughComments_FailsClearly_WithoutSearchingComments()
+    {
+        using var host = new ApiHost();
+        foreach (var sort in new[] { "popular", "latest" })
+        {
+            var file = Path.Combine(host.MockRoot, "tiktok_profile_videos", $"demo_green_creator.{sort}.json");
+            var list = JsonNode.Parse(File.ReadAllText(file))!;
+            foreach (var v in list["videos"]!.AsArray()) v!["comments"] = 1;
+            File.WriteAllText(file, list.ToJsonString());
+        }
+
+        var response = await host.Client.PostAsync("/api/accounts/demo_green_creator/audience-report", null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Contains("enough comments", (await response.Content.ReadAsStringAsync()));
     }
 }
 
