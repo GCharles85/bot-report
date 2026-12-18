@@ -16,13 +16,29 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.botreport.app",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-sharing"
-    ]
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#0969da",
+          "defaultChannel": "reports"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "43da0c6f-c460-40dc-8f5f-860fcab92be7"
+      }
+    },
+    "owner": "cg4590"
   }
 }

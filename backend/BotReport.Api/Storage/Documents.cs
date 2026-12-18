@@ -118,6 +118,8 @@ public sealed class AudienceReportRequest
     public DateTimeOffset RequestedAt { get; set; }
     /// <summary>Set once every video is complete and the report snapshot exists.</summary>
     public string? ReportId { get; set; }
+    /// <summary>Expo push tokens to notify when the report is ready; cleared once used (docs/01 → Notifications).</summary>
+    public List<string> NotifyTokens { get; set; } = [];
 }
 
 public sealed class HistoryEntry
@@ -152,6 +154,8 @@ public sealed class VideoDoc
     public VideoScore? Score { get; set; }
     public bool Mined { get; set; }
     public List<HistoryEntry> History { get; set; } = [];
+    /// <summary>Expo push tokens to notify when this video check is ready; cleared once used.</summary>
+    public List<string> NotifyTokens { get; set; } = [];
 }
 
 public sealed class VideoScore

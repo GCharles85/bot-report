@@ -187,6 +187,14 @@ Caveats:
 - A bot operator controls their bots' bios, so the bio code proves *control*, not *innocence*. The human review is what protects against that.
 - If removed accounts still count toward video botShares, the privacy policy must say we keep an anonymised rating for aggregate scores.
 
+## Expo push service (notifications)
+Used only to tell a phone that its report is ready ([01](01-architecture.md#notifications-when-a-report-is-ready)).
+- `POST https://exp.host/--/api/v2/push/send`, up to 100 messages per request, 600 notifications/s per project. Free.
+- No authentication by default; with "enhanced security" turned on in the Expo dashboard, every request needs `Authorization: Bearer <access token>` (kept in user-secrets as `Push:ExpoAccessToken`, never in the repo).
+- The response holds one ticket per message. `"status": "ok"` means Expo accepted it, not that the phone received it. A `DeviceNotRegistered` error means the app was uninstalled or the token is stale: drop it.
+- Android delivery goes through Firebase Cloud Messaging, so the Expo project needs an FCM V1 service-account key uploaded to EAS (the key itself never enters the repo).
+- What we send: a fixed sentence, the creator's username or video id, and the push token. No ratings.
+
 ## Legal / platform notes (not legal advice)
 - We consume TikTok data through a third party. Review SearchApi's and TikTok's terms on automated access before launch.
 - We store other people's usernames and comments, and we **label people as suspected bots**. Ratings are *probabilistic signals*, not accusations. Always show the reasons, and offer the dispute flow above.

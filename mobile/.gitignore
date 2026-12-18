@@ -41,3 +41,7 @@ yarn-error.*
 /android
 
 .env
+
+# Firebase service-account private key (upload it to EAS, never commit it)
+*firebase-adminsdk*.json
+*service-account*.json

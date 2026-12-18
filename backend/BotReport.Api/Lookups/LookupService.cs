@@ -1,4 +1,5 @@
 using BotReport.Api.Reports;
+using BotReport.Api.Notifications;
 using BotReport.Api.Scoring;
 using BotReport.Api.SearchApi;
 using BotReport.Api.Storage;
@@ -25,6 +26,8 @@ public sealed class VideoLookupRequest
     public bool HasFile { get; init; }
     public string? Username { get; init; }
     public List<string> Comments { get; init; } = [];
+    /// <summary>Optional Expo push token: notify this phone if the score is still updating when we answer.</summary>
+    public string? PushToken { get; init; }
 }
 
 public sealed class VideoResult
@@ -99,7 +102,7 @@ public sealed class LookupService(
     // ------------------------------------------------------------------ audience report
 
     /// <summary>Scores 7 popular + 3 recent videos (20 sampled commenters each), then reports.</summary>
-    public async Task<LookupResult<AudienceReportStatus>> StartAudienceReportAsync(string username, CancellationToken ct = default)
+    public async Task<LookupResult<AudienceReportStatus>> StartAudienceReportAsync(string username, string? pushToken = null, CancellationToken ct = default)
     {
         var o = scoring.CurrentValue;
         var account = await accounts.EnsureProfileAsync(username, Lane.User, ct);
@@ -135,10 +138,16 @@ public sealed class LookupService(
 
         await store.UpdateAsync<AccountDoc>(Collections.Accounts, username, doc =>
         {
-            doc!.AudienceReportRequest = new AudienceReportRequest { VideoIds = scoredIds, RequestedAt = now };
+            var request = new AudienceReportRequest { VideoIds = scoredIds, RequestedAt = now };
+            // Restarting a report that's still running keeps the phones already waiting for it.
+            if (doc!.AudienceReportRequest is { ReportId: null } previous) request.NotifyTokens = previous.NotifyTokens;
+            if (PushTokens.IsValid(pushToken)) PushTokens.Add(request.NotifyTokens, pushToken!);
+            doc.AudienceReportRequest = request;
             return doc;
         }, ct);
-        return LookupResult<AudienceReportStatus>.Ok(await AudienceReportStatusAsync(username, ct) ?? new AudienceReportStatus());
+        var status = await AudienceReportStatusAsync(username, ct) ?? new AudienceReportStatus();
+        if (status.Status == ScoreStatus.Complete) await ClearAudienceTokensAsync(username, ct); // answered right away
+        return LookupResult<AudienceReportStatus>.Ok(status);
     }
 
     /// <summary>Progress of the latest audience report; creates the report snapshot once complete.</summary>
@@ -218,11 +227,22 @@ public sealed class LookupService(
         if (video is null)
             return LookupResult<VideoResult>.Fail(422, "videoNotFound", "We couldn't find that video on TikTok.", "link", "usernameAndComments");
 
+        // Remember the phone before scoring starts, so the background queue can't finish the video
+        // in between and miss it. Cleared below if we can answer right away.
+        if (PushTokens.IsValid(request.PushToken))
+            await store.UpdateAsync<VideoDoc>(Collections.Videos, videoId, doc =>
+            {
+                PushTokens.Add(doc!.NotifyTokens, request.PushToken!);
+                return doc;
+            }, ct);
+
         var wanted = Math.Min(o.VideoCommenterLimit, video.Commenters.Count);
         video = video.ScoredCommenters.Count < wanted || video.Score is null
             ? await videos.ScoreAsync(videoId, o.VideoCommenterLimit, ct)
             : await videos.RecomputeAsync(videoId, ct);
-        return LookupResult<VideoResult>.Ok(await WithProgressAsync(VideoResult.From(video, matchedBy), video, ct));
+        var result = await WithProgressAsync(VideoResult.From(video, matchedBy), video, ct);
+        if (result.Status == ScoreStatus.Complete) await ClearVideoTokensAsync(videoId, ct); // answered right away
+        return LookupResult<VideoResult>.Ok(result);
     }
 
     /// <summary>Current state of a video's score (the app polls this while it's "updating").</summary>
@@ -233,6 +253,30 @@ public sealed class LookupService(
         if (video.Score.Status == ScoreStatus.Updating)
             video = await videos.RecomputeAsync(videoId, ct); // free; also re-queues anything lost on restart
         return await WithProgressAsync(VideoResult.From(video, null), video, ct);
+    }
+
+    /// <summary>The app has the finished result in hand: nobody needs a notification for it.</summary>
+    public async Task ClearAudienceTokensAsync(string username, CancellationToken ct = default)
+    {
+        var account = await store.GetAsync<AccountDoc>(Collections.Accounts, username, ct);
+        if (account?.AudienceReportRequest is not { NotifyTokens.Count: > 0 }) return;
+        await store.UpdateAsync<AccountDoc>(Collections.Accounts, username, doc =>
+        {
+            doc!.AudienceReportRequest?.NotifyTokens.Clear();
+            return doc;
+        }, ct);
+    }
+
+    /// <summary>The app has the finished video in hand: nobody needs a notification for it.</summary>
+    public async Task ClearVideoTokensAsync(string videoId, CancellationToken ct = default)
+    {
+        var video = await store.GetAsync<VideoDoc>(Collections.Videos, videoId, ct);
+        if (video is not { NotifyTokens.Count: > 0 }) return;
+        await store.UpdateAsync<VideoDoc>(Collections.Videos, videoId, doc =>
+        {
+            doc!.NotifyTokens.Clear();
+            return doc;
+        }, ct);
     }
 
     private async Task<VideoResult> WithProgressAsync(VideoResult result, VideoDoc video, CancellationToken ct)

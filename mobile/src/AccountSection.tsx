@@ -1,11 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { audienceReportStatus, lookupAccount, startAudienceReport, type AudienceReportStatus, type Report } from './api';
 import { downloadCsv, shareCsv } from './csv';
+import { getPushToken } from './notifications';
 import { Button, ErrorText, Hint, Input, Progress, RatingBadge, Reasons, Section, percent, styles, usePolling } from './ui';
 
-export function AccountSection() {
+/** `open`: a tapped "audience report is ready" notification; shows that account's report. */
+export function AccountSection({ open }: { open?: { username: string; key: string } | null }) {
   const [username, setUsername] = useState('');
   const [report, setReport] = useState<Report | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
@@ -26,22 +28,35 @@ export function AccountSection() {
     }
   };
 
-  const lookup = () =>
+  const lookup = (name = username) =>
     run('lookup', async () => {
       setReport(null);
       setAnalyzing(false);
       setProgress(null);
       setCopied(false);
-      const found = await lookupAccount(username);
+      const found = await lookupAccount(name);
       setReport(found);
       // A report started earlier keeps running on the server even if the app was closed: pick it back up.
       if (found.audienceReportInProgress) setAnalyzing(true);
     });
 
+  // Opened from a notification: look the account up, which shows its finished audience report.
+  // A notification tap is an outside event this effect syncs to, run once per tap (keyed), so the
+  // state updates here are intended.
+  useEffect(() => {
+    if (!open) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setUsername(open.username);
+    lookup(open.username);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open?.key]);
+
   const requestAudience = () =>
     run('audience', async () => {
       if (!report) return;
-      const status = await startAudienceReport(report.username);
+      // First time: asks permission to notify when the report is ready (it keeps running if the app is closed).
+      const pushToken = await getPushToken();
+      const status = await startAudienceReport(report.username, pushToken);
       if (status.status === 'complete' && status.report) setReport(status.report);
       else {
         setProgress(status);
@@ -73,8 +88,8 @@ export function AccountSection() {
     <Section title="Look up an account">
       <View style={styles.row}>
         <Input style={styles.grow} placeholder="@username" value={username} onChangeText={setUsername}
-          onSubmitEditing={lookup} returnKeyType="search" />
-        <Button title="Go" onPress={lookup} disabled={!username.trim()} busy={busy === 'lookup'} />
+          onSubmitEditing={() => lookup()} returnKeyType="search" />
+        <Button title="Go" onPress={() => lookup()} disabled={!username.trim()} busy={busy === 'lookup'} />
       </View>
       <ErrorText message={error} />
 

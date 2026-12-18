@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
+using BotReport.Api.Notifications;
 using BotReport.Api.SearchApi;
 using BotReport.Api.Storage;
 
@@ -84,7 +85,8 @@ public sealed class ProfileQueue(IServiceProvider services, ILogger<ProfileQueue
             {
                 var video = await store.GetAsync<VideoDoc>(Collections.Videos, videoId, ct);
                 if (video?.Score is not { Status: ScoreStatus.Updating }) continue;
-                await videos.RecomputeAsync(videoId, ct);
+                var rescored = await videos.RecomputeAsync(videoId, ct);
+                if (rescored.Score?.Status == ScoreStatus.Complete) await NotifyAsync(rescored, ct);
                 resumed++;
             }
             if (resumed > 0) log.LogInformation("Resumed {Count} unfinished video score(s) after a restart.", resumed);
@@ -114,9 +116,17 @@ public sealed class ProfileQueue(IServiceProvider services, ILogger<ProfileQueue
         return false;
     }
 
+    /// <summary>Tells phones waiting on this video (or on its owner's audience report) that it's ready.</summary>
+    private Task NotifyAsync(VideoDoc video, CancellationToken ct) =>
+        services.GetRequiredService<ReportNotifier>().OnVideoCompleteAsync(video, ct);
+
     private async Task RescoreAsync(string videoId, CancellationToken ct)
     {
-        try { await services.GetRequiredService<VideoService>().RecomputeAsync(videoId, ct); }
+        try
+        {
+            var video = await services.GetRequiredService<VideoService>().RecomputeAsync(videoId, ct);
+            if (video.Score?.Status == ScoreStatus.Complete) await NotifyAsync(video, ct);
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             log.LogError(ex, "Rescoring video {VideoId} failed.", videoId);

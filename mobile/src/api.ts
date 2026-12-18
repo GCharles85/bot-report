@@ -110,15 +110,20 @@ const json = (body: unknown) => ({
 export const lookupAccount = async (username: string) =>
   (await call<Report>('/api/accounts/lookup', json({ username }))).body;
 
-export const startAudienceReport = async (username: string) =>
-  (await call<AudienceReportStatus>(`/api/accounts/${encodeURIComponent(username)}/audience-report`, { method: 'POST' })).body;
+/** `pushToken`: notify this phone when the report is ready, even if the app is closed by then. */
+export const startAudienceReport = async (username: string, pushToken?: string | null) =>
+  (await call<AudienceReportStatus>(
+    `/api/accounts/${encodeURIComponent(username)}/audience-report`,
+    pushToken ? json({ pushToken }) : { method: 'POST' },
+  )).body;
 
 export const audienceReportStatus = async (username: string) =>
   (await call<AudienceReportStatus>(`/api/accounts/${encodeURIComponent(username)}/audience-report`)).body;
 
-export async function lookupVideoByLink(link: string): Promise<VideoResult> {
+export async function lookupVideoByLink(link: string, pushToken?: string | null): Promise<VideoResult> {
   const form = new FormData();
   form.append('link', link);
+  if (pushToken) form.append('pushToken', pushToken);
   return (await call<VideoResult>('/api/videos/lookup', { method: 'POST', body: form })).body;
 }
 
@@ -126,6 +131,7 @@ export async function lookupVideoByFile(
   file: { uri: string; name: string },
   username: string,
   comments: string[],
+  pushToken?: string | null,
 ): Promise<VideoResult> {
   // The video never leaves the phone: we send its name (which often contains the video id) and its
   // length (read from the file's header), which the server uses to narrow down the candidates.
@@ -134,6 +140,7 @@ export async function lookupVideoByFile(
   form.append('fileName', file.name);
   if (durationSeconds != null) form.append('durationSeconds', durationSeconds.toFixed(3));
   form.append('username', username);
+  if (pushToken) form.append('pushToken', pushToken);
   for (const c of comments) if (c.trim()) form.append('comments', c.trim());
   return (await call<VideoResult>('/api/videos/lookup', { method: 'POST', body: form })).body;
 }

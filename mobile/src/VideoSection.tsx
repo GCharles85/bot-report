@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { ApiError, lookupVideoByFile, lookupVideoByLink, videoStatus, type VideoResult } from './api';
+import { getPushToken } from './notifications';
 import { pickFile as pickDocument } from './pickFile';
 import { Button, ErrorText, Hint, Input, Progress, RatingBadge, Section, percent, styles, usePolling } from './ui';
 
 type Picked = { uri: string; name: string };
 
-export function VideoSection() {
+/** `open`: a tapped "video check is ready" notification; shows that video's result. */
+export function VideoSection({ open }: { open?: { videoId: string; key: string } | null }) {
   const [link, setLink] = useState('');
   const [file, setFile] = useState<Picked | null>(null);
   const [username, setUsername] = useState('');
@@ -21,10 +23,12 @@ export function VideoSection() {
     setError(null);
     setResult(null);
     try {
+      // First time: asks permission to notify when the score is ready (it keeps running if the app is closed).
+      const pushToken = await getPushToken();
       const r =
         kind === 'link'
-          ? await lookupVideoByLink(link.trim())
-          : await lookupVideoByFile(file!, username, comments.split('\n'));
+          ? await lookupVideoByLink(link.trim(), pushToken)
+          : await lookupVideoByFile(file!, username, comments.split('\n'), pushToken);
       setResult(r);
       setNeedComments(false);
     } catch (e) {
@@ -42,6 +46,19 @@ export function VideoSection() {
     setNeedComments(false);
     setError(null);
   };
+
+  // Opened from a notification: show that video's finished result.
+  useEffect(() => {
+    if (!open) return;
+    videoStatus(open.videoId)
+      .then((r) => {
+        setError(null);
+        setResult(r);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    // Runs once per tapped notification (keyed), not whenever the object changes identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open?.key]);
 
   // Commenters we haven't seen are fetched in the background: poll until the score settles.
   usePolling(result?.status === 'updating', 3000, async () => {

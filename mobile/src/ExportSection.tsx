@@ -38,7 +38,7 @@ export function ExportSection() {
     <Section title="Rate yourself from your TikTok data">
       <Hint>
         In TikTok: Settings → Account → Download your data → JSON. Pick the user_data_tiktok.json file here.
-        It's read on your phone; only your username, follower/following/post counts and your comments are uploaded.
+        It&apos;s read on your phone; only your username, follower/following/post counts and your comments are uploaded.
       </Hint>
       <Button title="Choose export file" onPress={pickAndUpload} busy={busy} />
       <ErrorText message={error} />

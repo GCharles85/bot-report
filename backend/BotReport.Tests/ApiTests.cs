@@ -30,6 +30,9 @@ public sealed class ApiHost : IDisposable
     public string DocStore => Path.Combine(_root, "docstore");
     public string SampleUploads => Path.Combine(_root, "sample-uploads");
     public HttpClient Client { get; }
+    /// <summary>Every notification the API "sent". Tests never reach Expo's real push service.</summary>
+    public FakePushSender Push { get; } = new();
+    public IServiceProvider Services => _factory.Services;
 
     /// <param name="settings">Extra configuration, e.g. ("Budget:BackgroundGuard", "0").</param>
     public ApiHost(params (string Key, string Value)[] settings)
@@ -44,7 +47,11 @@ public sealed class ApiHost : IDisposable
             b.UseSetting("Reports:PublicBaseUrl", "http://test.local");
             b.UseSetting("Logging:File:Path", ""); // tests don't write the dev log file
             foreach (var (key, value) in settings) b.UseSetting(key, value);
-            b.ConfigureServices(s => s.Replace(ServiceDescriptor.Singleton<TimeProvider>(new FixedTime(Now))));
+            b.ConfigureServices(s =>
+            {
+                s.Replace(ServiceDescriptor.Singleton<TimeProvider>(new FixedTime(Now)));
+                s.Replace(ServiceDescriptor.Singleton<BotReport.Api.Notifications.IPushSender>(Push));
+            });
         });
         Client = _factory.CreateClient();
     }

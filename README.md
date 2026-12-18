@@ -69,6 +69,25 @@ Live mode keeps its data in `data/docstore-live/` and records raw responses in `
 - Video files: copy `data/sample-uploads/*.mp4` to the phone. `demo_red_creator_7993….mp4` is matched by its file name; `my_saved_tiktok.mp4` isn't, so the app asks for comments (paste the ones from `data/sample-uploads/README.md`, username `demo_green_creator`).
 - Your own export: pick `user_data_tiktok.json`. Only the extracted fields are uploaded.
 
+## Notifications (development build)
+
+The app can notify you when an audience report or video check finishes after you've closed it ([docs/01](docs/01-architecture.md#notifications-when-a-report-is-ready)). **Expo Go can't receive these on Android**, so this needs a development build: your own copy of the app, built once in the cloud with EAS (Expo Application Services), then used instead of Expo Go. Everything else still works in Expo Go; it just never asks for notifications.
+
+One-time setup (Android):
+1. `npm install --global eas-cli`, then `eas login` (your Expo account).
+2. In `mobile/`: `eas init`. This creates the Expo project and writes its id into `app.json` (`extra.eas.projectId`).
+3. **Firebase** (Android delivers pushes through Firebase Cloud Messaging), at console.firebase.google.com:
+   - Create a project (Analytics not needed).
+   - Add an **Android app** with package name `com.botreport.app` (from `app.json`). Download `google-services.json` into `mobile/`. It isn't secret; the cloud build needs it, so it's committed.
+   - Project settings → **Service accounts** → **Generate new private key**. This JSON **is** secret: don't put it in the repo (`.gitignore` covers `*firebase-adminsdk*.json`).
+   - In `mobile/`: `eas credentials` → Android → development (or production) → Google Service Account → *Manage your Google Service Account Key for Push Notifications (FCM V1)* → *Set up* → upload that key file. Then delete your local copy or keep it outside the repo.
+4. Build: `eas build --profile development --platform android` (about 15 minutes in the cloud). Open the link it prints on your phone, install the APK, allow "install unknown apps" if asked.
+5. Run: `npx expo start` in `mobile/` as usual, and open the project from the **Bot Report** app instead of Expo Go.
+
+Rebuild (step 4) only when native settings change: a new native package, `app.json` plugins or the Expo SDK. JavaScript changes reload as usual.
+
+Server side, nothing to set up: pushes go to Expo's free push service. If you turn on "enhanced security for push notifications" in the Expo dashboard, store the access token like the SearchApi key: `dotnet user-secrets set "Push:ExpoAccessToken" "<token>"` in `backend/BotReport.Api`.
+
 ## Decisions
 
 | Topic | Decision |

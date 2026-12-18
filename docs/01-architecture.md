@@ -153,6 +153,8 @@ Scores **10 videos: the 7 most popular (`sort_by=popular`) plus the 3 most recen
 
 Started work doesn't depend on the app staying open: the audience-report start and the video lookup run to the end even if the app disconnects mid-request, commenter checks run in the server's background queue, and after a server restart every video still "updating" is rescored, which re-queues its unchecked commenters. The account lookup returns `audienceReportInProgress: true` while a started report is still running, so a reopened app goes straight back to the progress bar.
 
+Optional JSON body `{ "pushToken": "ExponentPushToken[…]" }`: notify this phone when the report is ready ([Notifications](#notifications-when-a-report-is-ready)).
+
 ### `GET /api/accounts/{username}/audience-report`
 Polls the request above (same body). The report is created once, when the last video completes; later polls return the same report. Cost: [02](02-data-sources-and-rate-limits.md#user-lookups-and-what-they-cost).
 
@@ -164,6 +166,7 @@ Polls the request above (same body). The report is created once, when the last v
 | `file` | the video itself. Still accepted (older clients, tests); the server then reads the name and length and discards the bytes |
 | `username` | owner. Required with `fileName` / `file` |
 | `comments` | up to 3 comment texts, used to narrow candidates when the file has no id |
+| `pushToken` | optional Expo push token: notify this phone when the score is ready ([Notifications](#notifications-when-a-report-is-ready)) |
 
 Response `200`:
 ```json
@@ -172,6 +175,18 @@ Response `200`:
 ```
 - **When the score is still updating:** the app polls `GET /api/videos/{videoId}` every ~15 s until `status` is `complete`.
 - **`422` (video not identified):** the body is `{ "reason": "noIdInFilename" | "videoNotFound", "options": ["link", "usernameAndComments"] }` ([04](04-video-lookup-and-iterations.md)).
+
+### Notifications when a report is ready
+An audience report or a video check can take minutes, and people close the app. The app can ask to be notified (decided 2026-12-16):
+
+1. **Permission is asked the first time someone starts a report or checks a video**, not on launch (Android 13+ asks the user). If they decline, nothing else changes.
+2. **The app sends its Expo push token with the request** (`pushToken` above). The server stores it only on the pending work (the audience report request, or the video) and **deletes it once the notification is sent** or once the app has seen the finished result. There are no user accounts and tokens are kept nowhere else.
+3. **The server notices completion itself.** When the background queue finishes a video, it sends the video's notification and checks whether the owner's audience report is now complete; if so it creates the report and sends that notification. Each piece of work notifies once.
+4. **Sending:** one `POST https://exp.host/--/api/v2/push/send` per batch (Expo's push service, which forwards to Firebase Cloud Messaging on Android and Apple's service on iOS). An optional Expo access token goes in user-secrets (`Push:ExpoAccessToken`). `DeviceNotRegistered` drops the token. A failed push is logged and never affects the report.
+5. **Text:** "Your audience report for @creator is ready" / "Your video check is ready". **No rating on the lock screen**, for privacy; the app shows it. The payload is `{ type: "audience", username }` or `{ type: "video", videoId }`, and tapping the notification opens the app on that result.
+6. **While the app is open** nothing is shown: the progress bar is already on screen.
+
+**Expo Go can't receive remote pushes on Android (SDK 53+).** Notifications need a **development build** (`expo-dev-client`, built with EAS). Expo Go keeps working for everything else; it simply never sends a push token. Setup: README → Notifications.
 
 ### Reports
 - `GET /api/reports/{id}` → the same JSON as above.
@@ -243,7 +258,7 @@ One screen, functional styling only:
 └─────────────────────────────────────────┘
 ```
 
-Packages: `expo-document-picker` (video and JSON picking), `expo-file-system` (read the export on the device; download the CSV), `expo-sharing` (share sheet for the CSV), `expo-clipboard` (copy link). The API URL comes from `EXPO_PUBLIC_API_URL`. All of these work in **Expo Go**, so no custom native build is needed.
+Packages: `expo-document-picker` (video and JSON picking), `expo-file-system` (read the export on the device; download the CSV), `expo-sharing` (share sheet for the CSV), `expo-clipboard` (copy link). The API URL comes from `EXPO_PUBLIC_API_URL`. All of these work in **Expo Go**. Push notifications (`expo-notifications`) are the exception: they need a development build ([Notifications](#notifications-when-a-report-is-ready)).
 
 **Export extraction on the device:** the app reads the JSON locally, picks out only the payload fields above, and uploads those. This is about 13 MB to parse on the phone for a light user; fine for `JSON.parse`. Very large exports may need a streaming parser later.
 

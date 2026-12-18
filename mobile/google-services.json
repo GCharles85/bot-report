@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "796239950066",
+    "project_id": "bot-report-101b7",
+    "storage_bucket": "bot-report-101b7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:796239950066:android:56a3a51323560326f8206b",
+        "android_client_info": {
+          "package_name": "com.botreport.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCaR4ufoHkaB-0GuGoKhTcu5p-ZRqFRWk0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

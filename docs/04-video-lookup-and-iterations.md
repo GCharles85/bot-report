@@ -81,6 +81,7 @@ Goal: every flow works end to end on dummy data. Scores are actually computed, a
 - Live data in its own doc store; raw responses recorded in Development; a 300-credit test cap.
 - Progress bars (commenters checked of total), work that finishes when the app is closed or the server restarts, an optional smaller commenter sample for cheaper tests, and a dev log file.
 - "Out of searches" 429s stop lookups instead of being retried (first live test, 2026-12-13: the trial plan's 100 searches ran out mid-report).
+- Notifications when an audience report or video check finishes after the app was closed (Expo push service, development build; [01](01-architecture.md#notifications-when-a-report-is-ready)).
 - A probe command to check every engine's real response shape before relying on it. Use it to measure `tiktok_profile_videos` page size and spot-check `created_at`.
 - Manual integration testing on the phone against real accounts (about 100 credits).
 

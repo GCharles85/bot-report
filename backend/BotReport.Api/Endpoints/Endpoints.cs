@@ -28,10 +28,12 @@ public static class Endpoints
 
         // Started work keeps going if the app is closed mid-request (the request's token would cancel it):
         // only stopping the server cancels it. Commenter checks then finish in the background queue.
-        api.MapPost("/accounts/{username}/audience-report", async (string username, LookupService lookups, IHostApplicationLifetime lifetime) =>
+        api.MapPost("/accounts/{username}/audience-report", async (string username, HttpRequest request, LookupService lookups, IHostApplicationLifetime lifetime) =>
         {
             if (!Usernames.TryNormalize(username, out var u)) return InvalidUsername();
-            var result = await lookups.StartAudienceReportAsync(u, lifetime.ApplicationStopping);
+            // Optional body { "pushToken": "ExponentPushToken[...]" }: notify this phone when the report is ready.
+            var body = request.HasJsonContentType() ? await request.ReadFromJsonAsync<AudienceReportBody>() : null;
+            var result = await lookups.StartAudienceReportAsync(u, body?.PushToken, lifetime.ApplicationStopping);
             if (result.Error is not null) return ToHttp(result);
             return result.Value!.Status == ScoreStatus.Complete ? Results.Ok(result.Value) : Results.Accepted(null, result.Value);
         });
@@ -41,6 +43,7 @@ public static class Endpoints
             if (!Usernames.TryNormalize(username, out var u)) return InvalidUsername();
             var status = await lookups.AudienceReportStatusAsync(u, ct);
             if (status is null) return Error(404, "noAudienceReport", "No audience report has been requested for this account.");
+            if (status.Status == ScoreStatus.Complete) await lookups.ClearAudienceTokensAsync(u, ct); // the app has it: no push
             return status.Status == ScoreStatus.Complete ? Results.Ok(status) : Results.Accepted(null, status);
         });
 
@@ -69,6 +72,7 @@ public static class Endpoints
                 FileDurationSeconds = duration,
                 Username = form["username"].ToString(),
                 Comments = form["comments"].Select(c => c ?? "").Where(c => c.Length is > 0 and <= 2_200).Take(3).ToList(),
+                PushToken = form["pushToken"].ToString(),
             };
             return ToHttp(await lookups.LookupVideoAsync(lookup, lifetime.ApplicationStopping));
         }).DisableAntiforgery().WithMetadata(new RequestSizeLimitAttribute(MaxVideoUploadBytes))
@@ -78,7 +82,9 @@ public static class Endpoints
         {
             if (videoId.Length is 0 or > 25 || !videoId.All(char.IsAsciiDigit)) return Error(400, "invalidVideoId", "Invalid video id.");
             var result = await lookups.VideoStatusAsync(videoId, ct);
-            return result is null ? Error(404, "videoNotScored", "This video hasn't been looked up yet.") : Results.Ok(result);
+            if (result is null) return Error(404, "videoNotScored", "This video hasn't been looked up yet.");
+            if (result.Status == ScoreStatus.Complete) await lookups.ClearVideoTokensAsync(videoId, ct); // the app has it: no push
+            return Results.Ok(result);
         });
 
         // ---- reports
@@ -135,3 +141,5 @@ public static class Endpoints
     private static IResult ToHttp<T>(LookupResult<T> result) =>
         result.Error is { } e ? Error(e.StatusCode, e.Reason, e.Message, e.Options) : Results.Json(result.Value, Json.Store);
 }
+
+public sealed record AudienceReportBody(string? PushToken);

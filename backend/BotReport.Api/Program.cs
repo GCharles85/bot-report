@@ -2,6 +2,7 @@ using BotReport.Api;
 using BotReport.Api.Endpoints;
 using BotReport.Api.ExportIngest;
 using BotReport.Api.Lookups;
+using BotReport.Api.Notifications;
 using BotReport.Api.Reports;
 using BotReport.Api.Scoring;
 using BotReport.Api.SearchApi;
@@ -41,6 +42,7 @@ if (searchApi.TestCommenterSample is { } sample and > 0)
         o.MinScoredCommenters = Math.Min(o.MinScoredCommenters, Math.Max(1, (int)Math.Ceiling(sample * 0.6)));
     });
 builder.Services.Configure<ReportOptions>(builder.Configuration.GetSection("Reports"));
+builder.Services.Configure<PushOptions>(builder.Configuration.GetSection("Push"));
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IDocumentStore, JsonFileDocumentStore>();
@@ -55,6 +57,8 @@ builder.Services.AddSingleton<LookupService>();
 builder.Services.AddSingleton<ReportService>();
 builder.Services.AddSingleton<ExportService>();
 builder.Services.AddSingleton<DailyRecompute>();
+builder.Services.AddSingleton<IPushSender, ExpoPushSender>();
+builder.Services.AddSingleton<ReportNotifier>();
 builder.Services.AddSingleton<ProfileQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ProfileQueue>());
 

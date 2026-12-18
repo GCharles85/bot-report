@@ -83,7 +83,9 @@ export const percent = (share: number | null | undefined) => (share == null ? 'â
 /** Calls `tick` every `ms` while `active`; stops when it returns true or the component unmounts. */
 export function usePolling(active: boolean, ms: number, tick: () => Promise<boolean>) {
   const tickRef = useRef(tick);
-  tickRef.current = tick;
+  useEffect(() => {
+    tickRef.current = tick; // always call the latest tick, without restarting the timer
+  });
   useEffect(() => {
     if (!active) return;
     let stopped = false;
