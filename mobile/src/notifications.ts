@@ -1,21 +1,37 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Platform } from 'react-native';
 
 /** Must match the channelId the server sends (backend Notifications/PushNotifications.cs). */
 const CHANNEL_ID = 'reports';
 
-// While the app is open, the progress bar already shows the result, so don't pop a banner too.
+/** Results on screen right now, as `audience:<username>` / `video:<videoId>`. */
+const onScreen = new Set<string>();
+const screenKey = (data: Record<string, unknown>) =>
+  data.type === 'audience' ? `audience:${String(data.username)}` : data.type === 'video' ? `video:${String(data.videoId)}` : '';
+
+// While the app is open: no banner for the result already on screen (its progress bar is showing it),
+// but a banner as usual for one the user has moved away from, e.g. while starting another lookup.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: false,
-    shouldShowList: false,
-    shouldPlaySound: false,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (notification) => {
+    const show = !onScreen.has(screenKey(notification.request.content.data ?? {}));
+    return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+  },
 });
+
+/** Marks a result as on screen while the calling component shows it (null: nothing). */
+export function useOnScreen(target: { type: 'audience'; username: string } | { type: 'video'; videoId: string } | null) {
+  const key = target ? screenKey(target) : '';
+  useEffect(() => {
+    if (!key) return;
+    onScreen.add(key);
+    return () => {
+      onScreen.delete(key);
+    };
+  }, [key]);
+}
 
 let tokenRequest: Promise<string | null> | null = null;
 

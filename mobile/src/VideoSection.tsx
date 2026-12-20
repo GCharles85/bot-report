@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { ApiError, lookupVideoByFile, lookupVideoByLink, videoStatus, type VideoResult } from './api';
-import { getPushToken } from './notifications';
+import { getPushToken, useOnScreen } from './notifications';
 import { pickFile as pickDocument } from './pickFile';
 import { Button, ErrorText, Hint, Input, Progress, RatingBadge, Section, percent, styles, usePolling } from './ui';
 
@@ -17,6 +17,8 @@ export function VideoSection({ open }: { open?: { videoId: string; key: string }
   const [result, setResult] = useState<VideoResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // This video's result is on screen: a notification for it needs no banner.
+  useOnScreen(result ? { type: 'video', videoId: result.videoId } : null);
 
   const submit = async (kind: 'link' | 'file') => {
     setBusy(true);

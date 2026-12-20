@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { audienceReportStatus, lookupAccount, startAudienceReport, type AudienceReportStatus, type Report } from './api';
 import { downloadCsv, shareCsv } from './csv';
-import { getPushToken } from './notifications';
+import { getPushToken, useOnScreen } from './notifications';
 import { Button, ErrorText, Hint, Input, Progress, RatingBadge, Reasons, Section, percent, styles, usePolling } from './ui';
 
 /** `open`: a tapped "audience report is ready" notification; shows that account's report. */
@@ -14,6 +14,8 @@ export function AccountSection({ open }: { open?: { username: string; key: strin
   const [progress, setProgress] = useState<AudienceReportStatus | null>(null);
   const [busy, setBusy] = useState<'lookup' | 'audience' | 'csv' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The progress bar shows this report: a notification for it needs no banner.
+  useOnScreen(report && analyzing ? { type: 'audience', username: report.username } : null);
   const [copied, setCopied] = useState(false);
 
   const run = async (kind: typeof busy, action: () => Promise<void>) => {
