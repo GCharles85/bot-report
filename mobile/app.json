@@ -31,7 +31,8 @@
           "color": "#0969da",
           "defaultChannel": "reports"
         }
-      ]
+      ],
+      ["expo-splash-screen", { "image": "./assets/splash-icon.png", "imageWidth": 240, "backgroundColor": "#0969DA" }]
     ],
     "extra": {
       "eas": {

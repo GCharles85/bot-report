@@ -258,7 +258,7 @@ One screen, functional styling only:
 └─────────────────────────────────────────┘
 ```
 
-Packages: `expo-document-picker` (video and JSON picking), `expo-file-system` (read the export on the device; download the CSV), `expo-sharing` (share sheet for the CSV), `expo-clipboard` (copy link). The API URL comes from `EXPO_PUBLIC_API_URL`. All of these work in **Expo Go**. Push notifications (`expo-notifications`) are the exception: they need a development build ([Notifications](#notifications-when-a-report-is-ready)).
+Packages: `expo-document-picker` (video and JSON picking), `expo-file-system` (read the export on the device; download the CSV), `expo-sharing` (share sheet for the CSV), `expo-clipboard` (copy link). The API URL comes from `EXPO_PUBLIC_API_URL`. All of these work in **Expo Go**. Push notifications (`expo-notifications`) are the exception: they need a development build ([Notifications](#notifications-when-a-report-is-ready)). At launch, `expo-splash-screen` shows the logo on blue natively, then `src/Splash.tsx` takes over with an identical screen, animates the logo and name, and fades out after about 1.5 s while the app loads underneath (reduced-motion settings skip the bounce).
 
 **Export extraction on the device:** the app reads the JSON locally, picks out only the payload fields above, and uploads those. This is about 13 MB to parse on the phone for a light user; fine for `JSON.parse`. Very large exports may need a streaming parser later.
 
