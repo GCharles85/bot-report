@@ -19,7 +19,7 @@ Moving would mean DynamoDB (behind the existing `IDocumentStore`), SQS for the q
 ## Layout
 
 ```
-Phone (Bot Report app) ── HTTPS ──▶ Caddy :443 (api.<domain>, Let's Encrypt cert)
+Phone (Bot Report app) ── HTTPS ──▶ Caddy :443 (api.botreport.app, Let's Encrypt cert)
                                       │ X-Forwarded-For / -Proto
                                       ▼
                                    API on 127.0.0.1:5080 (systemd: botreport)
@@ -47,9 +47,9 @@ Even with no website:
 
 - **Encryption.** Free HTTPS certificates are issued for names, not bare IPs. Without HTTPS, usernames, links and push tokens travel in the clear.
 - **Android and the Play Store.** Release builds block plain HTTP by default, and the Data safety form asks whether data is encrypted in transit.
-- **Share links open in a browser.** `https://api.<domain>/r/<id>` instead of `http://<ip>:5080/r/<id>` (looks like phishing, breaks if the IP changes).
+- **Share links open in a browser.** `https://api.botreport.app/r/<id>` instead of `http://<ip>:5080/r/<id>` (looks like phishing, breaks if the IP changes).
 
-Registrar: Namecheap. DNS: one `A` record, host `api`, value = the server's static IP.
+Domain: **`botreport.app`** (Namecheap), API at **`api.botreport.app`**. DNS: one `A` record, host `api`, value = the server's static IP.
 
 ## Production settings
 
@@ -59,7 +59,7 @@ Registrar: Namecheap. DNS: one `A` record, host `api`, value = the server's stat
 | `Scoring:AudienceSamplePerVideo` / `VideoCommenterLimit` | **10** | Up to ~100 searches per audience report instead of ~200 at 20. Doubles how many reports a month's searches cover; raise it if the budget allows. |
 | `Scoring:MinScoredCommenters` | **6** | 60% of the sample, as in testing (3 of 5) |
 | `Budget:HardStop` | 9,800 (base `appsettings.json`) | Assumes a 10,000-searches/month SearchApi plan: check it matches your plan |
-| `Reports:PublicBaseUrl` | `https://api.<domain>` | The API refuses to start outside Development while it's still `localhost` or the `YOUR-DOMAIN` placeholder |
+| `Reports:PublicBaseUrl` | `https://api.botreport.app` | The API refuses to start outside Development while it's still `localhost` or the `YOUR-DOMAIN` placeholder |
 | `DailyRecompute:HourUtc` | 9 | Rescores every stored account once a day (free, no searches), ~4–5 AM US Eastern |
 
 ## Rate limits
@@ -97,11 +97,11 @@ The API has no login, so without limits one script could spend the month's searc
    - On Windows, OpenSSH refuses keys other users can read: `icacls $HOME\.ssh\lightsail-botreport.pem /inheritance:r /grant:r "$($env:USERNAME):R"`.
 4. **Static IP**: Networking → Create static IP → attach it to the instance.
 5. **Firewall** (instance → Networking): allow HTTP (80) and HTTPS (443); restrict SSH (22) to your IP.
-6. **DNS**: Namecheap → Advanced DNS → `A` record, host `api`, value = static IP. Wait until `nslookup api.<domain>` returns it.
-7. **Domain in the repo**: replace `YOUR-DOMAIN` in `backend/BotReport.Api/appsettings.Production.json` and `mobile/eas.json` (production profile).
+6. **DNS**: Namecheap → Advanced DNS → `A` record, host `api`, value = static IP. Wait until `nslookup api.botreport.app` returns it.
+7. **Domain in the repo**: done. `botreport.app` is set in `backend/BotReport.Api/appsettings.Production.json` and `mobile/eas.json` (production profile).
 8. **Server setup + first deploy** (from the repo root on your PC):
    ```powershell
-   .\deploy\deploy.ps1 -Server <static IP> -KeyFile $HOME\.ssh\lightsail-botreport.pem -Setup -Domain api.<domain>
+   .\deploy\deploy.ps1 -Server <static IP> -KeyFile $HOME\.ssh\lightsail-botreport.pem -Setup -Domain api.botreport.app
    ```
    The first run stops at the health check because the secrets aren't filled in yet. Then:
    ```powershell
@@ -109,9 +109,9 @@ The API has no login, so without limits one script could spend the month's searc
    sudo nano /etc/botreport/secrets.env     # paste the SearchApi key and Expo token, save
    sudo systemctl restart botreport
    ```
-9. **Check**: `https://api.<domain>/` shows "Bot Report API is running." with a padlock.
+9. **Check**: `https://api.botreport.app/` shows "Bot Report API is running." with a padlock.
 10. **Backups**: instance → Snapshots → enable **automatic snapshots** (daily).
-11. **Uptime monitor**: a free monitor (e.g. UptimeRobot) on `https://api.<domain>/` every 5 minutes, emailing you when it's down.
+11. **Uptime monitor**: a free monitor (e.g. UptimeRobot) on `https://api.botreport.app/` every 5 minutes, emailing you when it's down.
 
 ## Deploying an update
 
@@ -133,7 +133,7 @@ Builds a self-contained Linux release, uploads it, swaps it in, restarts, and ch
 
 ## The app
 
-The `production` profile in `mobile/eas.json` builds an Android App Bundle (the Play Store format) pointing at `https://api.<domain>`, with the version code bumped automatically:
+The `production` profile in `mobile/eas.json` builds an Android App Bundle (the Play Store format) pointing at `https://api.botreport.app`, with the version code bumped automatically:
 
 ```
 eas build --profile production --platform android
