@@ -329,6 +329,21 @@ public class RateLimitTests
         Assert.Equal(DateTimeOffset.Parse(expected), BotReport.Api.Lookups.DailyRecomputeService.NextRun(DateTimeOffset.Parse(now), hour));
 }
 
+public class PrivacyPolicyTests
+{
+    [Fact]
+    public async Task PrivacyPage_IsServed_WithTheContactAddress()
+    {
+        using var host = new ApiHost();
+        var response = await host.Client.GetAsync("/privacy");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType!.MediaType);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("<h1>Privacy Policy</h1>", html);
+        Assert.Contains("privacy@botreport.app", html);
+    }
+}
+
 public class VideoLookupApiTests
 {
     [Fact]

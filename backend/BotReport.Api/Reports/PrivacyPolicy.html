@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot Report · Privacy Policy</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1f2328; line-height: 1.6; margin: 0; background: #f6f8fa; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; background: #fff; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 32px 0 8px; border-bottom: 1px solid #d0d7de; padding-bottom: 4px; }
+  .updated { color: #57606a; margin: 0 0 24px; }
+  .summary { background: #ddf4ff; border-left: 4px solid #0969da; padding: 12px 16px; border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; border: 1px solid #d0d7de; padding: 8px; }
+  th { background: #f6f8fa; }
+  a { color: #0969da; }
+</style>
+</head>
+<body>
+<main>
+<h1>Privacy Policy</h1>
+<p class="updated">Bot Report · Effective December 21, 2026</p>
+
+<div class="summary">
+  <strong>In short:</strong> Bot Report has no accounts, ads, analytics or tracking, and we never sell data.
+  The app sends us only what a lookup needs: the TikTok username or video you ask about, and, if you allow
+  notifications, a token to tell your phone when a report is ready. Ratings are built from <em>public</em>
+  TikTok information. You can ask us to delete or review data at any time:
+  <a href="mailto:privacy@botreport.app">privacy@botreport.app</a>.
+</div>
+
+<h2>Who we are</h2>
+<p>Bot Report ("we", "us") is a mobile app that estimates how likely TikTok accounts, videos and audiences are to
+involve automated or fake ("bot") activity, and the server at <code>api.botreport.app</code> that powers it. Bot Report
+is operated by the developer named on its Google Play listing. Bot Report is not affiliated with, endorsed by or
+sponsored by TikTok or ByteDance.</p>
+
+<h2>What the app sends us</h2>
+<table>
+  <tr><th>Information</th><th>When</th><th>What we do with it</th></tr>
+  <tr><td>A TikTok username</td><td>You look up an account or request an audience report</td>
+      <td>Fetch that account's public information and rate it. Stored with the rating (see "Public TikTok information").</td></tr>
+  <tr><td>A TikTok video link, or a video's file name and length</td><td>You check a video</td>
+      <td>Identify the video and rate its comments. <strong>The video file itself never leaves your phone</strong>: the app reads its name and length on the device.</td></tr>
+  <tr><td>Up to 3 comments you type from a video</td><td>You check a video by file and the app needs help finding it</td>
+      <td>Used only to match the video, then discarded. Not stored.</td></tr>
+  <tr><td>A push notification token</td><td>Only if you allow notifications</td>
+      <td>Tell your phone when a report you started is ready. Stored only with that pending report and <strong>deleted once the notification is sent</strong>, or once the app shows you the result.</td></tr>
+  <tr><td>A random session ID</td><td>Every request</td>
+      <td>A random value created each time the app starts, used only to apply fair-use limits. It isn't stored, and it isn't linked to you or your device.</td></tr>
+  <tr><td>Your own TikTok data export (optional)</td><td>You choose to upload your export to rate your own account</td>
+      <td>The app opens the export <strong>on your phone</strong> and sends us only your username, your follower, following and post counts, and your comments (text, date and video ID). Your messages, contacts, location, device information and everything else in the export never leave your phone. The comments are stored and used to rate your account.</td></tr>
+</table>
+
+<h2>What we don't collect</h2>
+<p>No account, name, email address, phone number, contacts, photos, location, advertising ID or persistent device ID.
+No analytics or advertising tools are built into the app.</p>
+
+<h2>Network information</h2>
+<p>Like any internet service, our server sees the IP address your phone connects from. We use it only in memory, for
+up to an hour, to limit how many lookups one network can make, so nobody can use up the service for everyone else.
+Our application logs don't record IP addresses; our web server may record one alongside a connection error, and
+those logs are overwritten automatically.</p>
+
+<h2>Public TikTok information</h2>
+<p>To produce ratings, we obtain <strong>publicly available</strong> TikTok information through a third-party data
+provider (SearchApi.io): public profile details (such as username, follower, following and post counts, account
+creation date, and whether the account is private), public comments and the videos they were posted on, and
+public video details. This can include information about people who don't use Bot Report, such as the commenters
+on a video someone checks.</p>
+<p>We use this information only to estimate bot-like activity and to keep those estimates up to date (scores are
+recalculated daily from stored information). <strong>Ratings are automated estimates, not proof</strong>, and can be wrong.
+If your TikTok account was rated and you want it reviewed or removed, contact us (see "Your choices"). We may ask you
+to show that you own the account, for example by adding a short code to your TikTok bio.</p>
+
+<h2>Reports and share links</h2>
+<p>Each lookup creates a report: a snapshot of the ratings at that moment. The app can copy a link to it
+(<code>https://api.botreport.app/r/…</code>) and download it as a CSV file. <strong>Anyone who has a report's link can view
+it.</strong> Links contain a long random ID and aren't listed or published anywhere by us; share them only with people
+you want to see them.</p>
+
+<h2>Who else receives data</h2>
+<table>
+  <tr><th>Provider</th><th>Purpose</th><th>What they receive</th></tr>
+  <tr><td>Amazon Web Services (Lightsail), United States</td><td>Hosts our server and its daily backups</td><td>All data stored by Bot Report, on our behalf</td></tr>
+  <tr><td>SearchApi.io</td><td>Fetches public TikTok information</td><td>The usernames and video IDs being looked up, never anything about you</td></tr>
+  <tr><td>Expo (Expo push service) and Google (Firebase Cloud Messaging)</td><td>Deliver notifications</td><td>Your push token and the notification text ("Your audience report for @… is ready"). Notifications never include a rating.</td></tr>
+</table>
+<p>We don't sell or rent data, and we don't share it for advertising. We may disclose information if required by law.</p>
+
+<h2>How long we keep data</h2>
+<ul>
+  <li><strong>Push tokens:</strong> deleted once used, as described above.</li>
+  <li><strong>Ratings, reports and public TikTok information:</strong> kept while Bot Report operates, so ratings stay current and shared links keep working, unless you ask us to delete them.</li>
+  <li><strong>Server logs</strong> (which can include the usernames and video IDs looked up): kept for a limited time and overwritten automatically.</li>
+  <li><strong>Backups:</strong> daily, kept for 7 days.</li>
+</ul>
+
+<h2>Security</h2>
+<p>All traffic between the app and our server is encrypted (HTTPS). The server accepts connections only through its
+HTTPS front end, its data folder is readable only by the Bot Report service, and administrative access is restricted.
+No method of storage or transmission is completely secure, but we work to protect the data we hold.</p>
+
+<h2>Your choices</h2>
+<ul>
+  <li><strong>Notifications</strong> are optional. Decline the prompt, or turn them off any time in your phone's settings; lookups work the same without them.</li>
+  <li><strong>Deletion, correction and review.</strong> Email <a href="mailto:privacy@botreport.app">privacy@botreport.app</a> to ask what we hold about a TikTok account you own, to have it corrected or deleted, to dispute a rating, or to have an account excluded from future lookups. We respond within 30 days.</li>
+  <li>Depending on where you live (for example in the EU, UK or California), you may have additional rights over your information, including to object to its processing. Contact us to use them.</li>
+</ul>
+
+<h2>Children</h2>
+<p>Bot Report is not directed at children under 13 (or the minimum age to use TikTok where you live), and we don't
+knowingly collect information from them. If you believe a child has sent us information, contact us and we'll delete it.</p>
+
+<h2>Changes to this policy</h2>
+<p>If we change this policy, we'll update the date at the top. For significant changes, we'll also note them in the app
+or its store listing.</p>
+
+<h2>Contact</h2>
+<p><a href="mailto:privacy@botreport.app">privacy@botreport.app</a></p>
+</main>
+</body>
+</html>

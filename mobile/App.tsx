@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, Text } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AccountSection } from './src/AccountSection';
 import { API_URL } from './src/api';
@@ -27,6 +27,10 @@ export default function App() {
           <AccountSection open={opened?.type === 'audience' ? opened : null} />
           <VideoSection open={opened?.type === 'video' ? opened : null} />
           <ExportSection />
+          <Text style={{ color: '#0969da', textAlign: 'center', marginTop: 8, marginBottom: 24 }}
+            accessibilityRole="link" onPress={() => Linking.openURL(`${API_URL}/privacy`)}>
+            Privacy policy
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

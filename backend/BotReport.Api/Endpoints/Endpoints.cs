@@ -15,6 +15,14 @@ public static class Endpoints
     public const long MaxVideoUploadBytes = 300L * 1024 * 1024;
     public const long MaxExportBytes = 50L * 1024 * 1024;
 
+    private static readonly Lazy<string> PrivacyPolicyHtml = new(() =>
+    {
+        using var stream = typeof(Endpoints).Assembly.GetManifestResourceStream("PrivacyPolicy.html")
+            ?? throw new InvalidOperationException("PrivacyPolicy.html isn't embedded in the build.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    });
+
     public static void MapBotReportEndpoints(this WebApplication app)
     {
         var api = app.MapGroup("/api");
@@ -108,6 +116,9 @@ public static class Endpoints
                 ? Results.Content("<!DOCTYPE html><p>Report not found.</p>", "text/html; charset=utf-8", statusCode: 404)
                 : Results.Content(ReportService.ToHtml(report), "text/html; charset=utf-8");
         });
+
+        // ---- privacy policy (linked from the app and the Play Store listing)
+        app.MapGet("/privacy", () => Results.Content(PrivacyPolicyHtml.Value, "text/html; charset=utf-8"));
 
         // ---- data export (extracted on the phone)
         api.MapPost("/exports/tiktok", async (ExportPayload payload, ExportService exports, CancellationToken ct) =>

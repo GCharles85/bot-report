@@ -131,6 +131,10 @@ Builds a self-contained Linux release, uploads it, swaps it in, restarts, and ch
 | Change a secret | `sudo nano /etc/botreport/secrets.env`, then restart |
 | Caddy / certificate problems | `journalctl -u caddy -n 50` |
 
+## Privacy policy
+
+Served by the API at **`https://api.botreport.app/privacy`**: the URL for Play Console's privacy policy field, and linked at the bottom of the app's screen. The page is `backend/BotReport.Api/Reports/PrivacyPolicy.html`, built into the dll, so it ships with every deploy; edit it and redeploy to change it, and update its effective date. Contact address: `privacy@botreport.app`, forwarded to the developer's inbox with Namecheap's free email forwarding. **Keep it accurate**: when the app starts collecting something new (accounts, analytics, crash reporting, disputes with device ids), update the page and Play Console's Data safety form before releasing.
+
 ## The app
 
 The `production` profile in `mobile/eas.json` builds an Android App Bundle (the Play Store format) pointing at `https://api.botreport.app`, with the version code bumped automatically:

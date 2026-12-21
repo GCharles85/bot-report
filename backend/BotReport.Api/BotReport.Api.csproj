@@ -7,4 +7,9 @@
     <UserSecretsId>8dda9ede-31be-43c7-a542-76d84e41092d</UserSecretsId>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Served at /privacy (the Play Store's privacy policy URL); built into the dll so it always ships. -->
+    <EmbeddedResource Include="Reports\PrivacyPolicy.html" LogicalName="PrivacyPolicy.html" />
+  </ItemGroup>
+
 </Project>
