@@ -1,0 +1,29 @@
+# systemd unit for the Bot Report API (docs/05-hosting.md). Installed by setup-server.sh.
+[Unit]
+Description=Bot Report API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=botreport
+Group=botreport
+WorkingDirectory=/opt/botreport
+ExecStart=/opt/botreport/BotReport.Api
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=DOTNET_NOLOGO=1
+# SearchApi__ApiKey and Push__ExpoAccessToken. Never in the repo.
+EnvironmentFile=/etc/botreport/secrets.env
+Restart=always
+RestartSec=5
+# Time to finish in-flight work on stop; unfinished reports resume on the next start.
+TimeoutStopSec=30
+
+# Hardening: the API can only write its data folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/botreport
+
+[Install]
+WantedBy=multi-user.target

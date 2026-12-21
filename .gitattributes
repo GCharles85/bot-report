@@ -1,0 +1,5 @@
+# Files that run on the Linux server must keep Unix line endings, even when checked out on Windows.
+deploy/*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+deploy/*.service text eol=lf
+deploy/*.example text eol=lf

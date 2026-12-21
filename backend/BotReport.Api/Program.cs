@@ -43,6 +43,15 @@ if (searchApi.TestCommenterSample is { } sample and > 0)
     });
 builder.Services.Configure<ReportOptions>(builder.Configuration.GetSection("Reports"));
 builder.Services.Configure<PushOptions>(builder.Configuration.GetSection("Push"));
+builder.Services.Configure<DailyRecomputeOptions>(builder.Configuration.GetSection("DailyRecompute"));
+
+// On the server, Caddy terminates HTTPS and forwards to us on localhost (docs/05-hosting.md). Trust its
+// X-Forwarded-* headers (only from loopback, the default) so the client's real IP reaches the rate limits.
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+    o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                       | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto);
+var rateLimits = builder.Configuration.GetSection("RateLimits").Get<RateLimitOptions>() ?? new RateLimitOptions();
+if (rateLimits.Enabled) builder.Services.AddBotReportRateLimits(rateLimits);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IDocumentStore, JsonFileDocumentStore>();
@@ -61,8 +70,18 @@ builder.Services.AddSingleton<IPushSender, ExpoPushSender>();
 builder.Services.AddSingleton<ReportNotifier>();
 builder.Services.AddSingleton<ProfileQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ProfileQueue>());
+builder.Services.AddHostedService<DailyRecomputeService>();
 
 var app = builder.Build();
+
+// Share links are built from PublicBaseUrl: on the server it must be the real https address.
+var publicBaseUrl = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<ReportOptions>>().Value.PublicBaseUrl;
+if (!app.Environment.IsDevelopment() && (publicBaseUrl.Contains("localhost") || publicBaseUrl.Contains("YOUR-DOMAIN")))
+    throw new InvalidOperationException(
+        $"Reports:PublicBaseUrl is '{publicBaseUrl}'. Set it to the API's public address (e.g. https://api.example.com) in appsettings.Production.json.");
+
+app.UseForwardedHeaders();
+if (rateLimits.Enabled) app.UseRateLimiter();
 
 // Fail at startup, not on the first lookup, if Live mode has no key.
 app.Services.GetRequiredService<ISearchApiClient>();

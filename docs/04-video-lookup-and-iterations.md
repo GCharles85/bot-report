@@ -55,7 +55,7 @@ Goal: every flow works end to end on dummy data. Scores are actually computed, a
 - `JsonFileDocumentStore` with the rules from doc 01 (crash-safe writes, per-key locks, name validation, schema version).
 - **Full scoring from [03](03-scoring.md):** profile, behaviour (lexicon inflammatory classifier, spam/duplicate detection via the comment index) and association factors, with leave-one-out, the red-needs-behaviour rule, and `IOptionsMonitor` weights.
 - **Profile queue, processed immediately** (mock calls are free). This exercises the "updating → complete" flow with a short artificial delay.
-- The daily recompute as a callable job (manually triggered in the POC).
+- The daily recompute as a callable job (manually triggered in the POC; since the hosting work it also runs on a daily timer, see [05](05-hosting.md)).
 - Video resolver strategies 1 (link, incl. a mock short link), 2 (filename) and 4 (comments + duration).
 - **Export:** on-device extraction in the app, plus server validation, tested against a **hand-made fixture with fake values** in the real export's structure ([02](02-data-sources-and-rate-limits.md#what-the-export-actually-looks-like)).
 - Report builder, CSV writer, random 12-character ids, `/r/{id}` page, `PublicBaseUrl` config.

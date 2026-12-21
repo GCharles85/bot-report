@@ -1,0 +1,8 @@
+# Caddy: HTTPS in front of the API (docs/05-hosting.md).
+# setup-server.sh replaces api.YOUR-DOMAIN with your real name. Caddy gets and renews the
+# certificate by itself once the name's DNS record points at this server.
+api.YOUR-DOMAIN {
+	encode gzip
+	# Adds X-Forwarded-For / X-Forwarded-Proto, which the API trusts from localhost only.
+	reverse_proxy 127.0.0.1:5080
+}

@@ -194,7 +194,7 @@ An audience report or a video check can take minutes, and people close the app. 
 - `GET /r/{id}` → a minimal server-rendered HTML table. This is what "Copy link" shares, so recipients don't need the app.
 
 ### Development only
-Only mapped when `ASPNETCORE_ENVIRONMENT=Development`: `POST /api/dev/recompute` runs the daily recompute now, and `GET /api/dev/budget` shows this month's call counts per lane.
+Only mapped when `ASPNETCORE_ENVIRONMENT=Development`: `POST /api/dev/recompute` runs the daily recompute now (it also runs by itself every day at `DailyRecompute:HourUtc`, in every environment), and `GET /api/dev/budget` shows this month's call counts per lane.
 
 ### `POST /api/exports/tiktok`
 The body is the **extracted payload**, not the raw file:

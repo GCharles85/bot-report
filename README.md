@@ -32,6 +32,7 @@ Bot Report rates how much suspected bot activity surrounds TikTok accounts and v
 2. [Data sources, budget, background service & disputes](docs/02-data-sources-and-rate-limits.md): SearchApi engines, budget lanes and pacing, crawl loop, lookup costs, export structure, dispute flow
 3. [Scoring](docs/03-scoring.md): account factors, combining rules, sanity checks, video/audience botShare, associations, recalculation
 4. [Video lookup & iteration plan](docs/04-video-lookup-and-iterations.md): finding a video's id; POC scope and done criteria; iterations 2–3
+5. [Hosting](docs/05-hosting.md): Lightsail server, HTTPS, deploy script, production settings, rate limits, costs
 
 ## Running it (iteration 1 POC, mock data)
 

@@ -269,6 +269,66 @@ public class AudienceReportApiTests
     }
 }
 
+public class RateLimitTests
+{
+    private static ApiHost Limited() => new(
+        ("RateLimits:Enabled", "true"), ("RateLimits:AccountLookupsPerHour", "2"), ("RateLimits:PerIpMultiplier", "2"));
+
+    private static async Task<HttpResponseMessage> Lookup(ApiHost host, string? clientId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/accounts/lookup")
+        {
+            Content = JsonContent.Create(new { username = "demo_green_creator" }),
+        };
+        if (clientId is not null) request.Headers.Add("X-Client-Id", clientId);
+        return await host.Client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task OverTheLimit_Gets429_WithAPlainMessage()
+    {
+        using var host = Limited();
+        Assert.Equal(HttpStatusCode.OK, (await Lookup(host, "phone-aaaaaaaa")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Lookup(host, "phone-aaaaaaaa")).StatusCode);
+
+        var third = await Lookup(host, "phone-aaaaaaaa");
+        Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
+        var body = await host.Json(third);
+        Assert.Equal("rateLimited", body["reason"]!.GetValue<string>());
+        Assert.Contains("try again", body["error"]!.GetValue<string>());
+        Assert.True(third.Headers.RetryAfter is not null);
+    }
+
+    [Fact]
+    public async Task PhonesSharingAnIp_EachGetTheirOwnAllowance_UpToTheIpCeiling()
+    {
+        using var host = Limited(); // 2 per phone, 4 per IP
+        Assert.Equal(HttpStatusCode.OK, (await Lookup(host, "phone-aaaaaaaa")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Lookup(host, "phone-aaaaaaaa")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Lookup(host, "phone-bbbbbbbb")).StatusCode); // another phone, same IP
+        Assert.Equal(HttpStatusCode.OK, (await Lookup(host, "phone-bbbbbbbb")).StatusCode);
+        // A fifth "phone" on the same IP: the IP ceiling stops one machine posing as many phones.
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await Lookup(host, "phone-cccccccc")).StatusCode);
+    }
+
+    [Fact]
+    public async Task StatusPolls_AreNeverLimited()
+    {
+        using var host = Limited();
+        await host.Client.PostAsync("/api/accounts/demo_green_creator/audience-report", null);
+        for (var i = 0; i < 20; i++)
+            Assert.NotEqual(HttpStatusCode.TooManyRequests,
+                (await host.Client.GetAsync("/api/accounts/demo_green_creator/audience-report")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("2026-12-21T08:30:00Z", 9, "2026-12-21T09:00:00Z")] // later today
+    [InlineData("2026-12-21T09:00:00Z", 9, "2026-12-22T09:00:00Z")] // exactly now: next is tomorrow
+    [InlineData("2026-12-31T23:59:00Z", 9, "2027-01-01T09:00:00Z")] // across the year
+    public void DailyRecompute_NextRun(string now, int hour, string expected) =>
+        Assert.Equal(DateTimeOffset.Parse(expected), BotReport.Api.Lookups.DailyRecomputeService.NextRun(DateTimeOffset.Parse(now), hour));
+}
+
 public class VideoLookupApiTests
 {
     [Fact]

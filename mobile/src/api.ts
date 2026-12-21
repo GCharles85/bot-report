@@ -93,13 +93,26 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * A random id for this run of the app, sent with every request. The server's per-client rate limits
+ * use it, so phones sharing one IP address (common on mobile networks) each get their own allowance.
+ * Not stored and not tied to the user: it's new every time the app starts.
+ */
+const CLIENT_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+
 async function call<T>(path: string, init?: Parameters<typeof fetch>[1]): Promise<{ status: number; body: T }> {
   if (!API_URL) throw new ApiError('EXPO_PUBLIC_API_URL is not set. See the README.', 'noApiUrl');
   let response: Awaited<ReturnType<typeof fetch>>;
   try {
-    response = await fetch(`${API_URL}${path}`, init);
+    const headers = { ...(init?.headers as Record<string, string> | undefined), 'X-Client-Id': CLIENT_ID };
+    response = await fetch(`${API_URL}${path}`, { ...init, headers });
   } catch {
-    throw new ApiError(`Can't reach the API at ${API_URL}. Is it running, and is the phone on the same Wi-Fi?`, 'network');
+    throw new ApiError(
+      __DEV__
+        ? `Can't reach the API at ${API_URL}. Is it running, and is the phone on the same Wi-Fi?`
+        : "Can't reach Bot Report. Check your internet connection and try again.",
+      'network',
+    );
   }
   const text = await response.text();
   const body = text ? JSON.parse(text) : null;
